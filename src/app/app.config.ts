@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
 import {
   ApplicationConfig,
@@ -16,6 +17,8 @@ import { SessionStore } from './core/auth/session-store';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    // CDK Dialog is not providedIn root. One instance tracks every open dialog.
+    Dialog,
     provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor, errorInterceptor])),
     { provide: API_BASE_URL, useValue: environment.apiBaseUrl },
