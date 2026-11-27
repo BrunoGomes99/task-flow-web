@@ -1,0 +1,55 @@
+<form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()">
+  <app-form-field label="Título" [errors]="visibleErrors('title')">
+    <span appFormFieldCounter class="text-xs text-secondary-text tabular-nums">
+      {{ titleCount() }} / 200
+    </span>
+    <input
+      appFormFieldControl
+      type="text"
+      name="title"
+      autocomplete="off"
+      placeholder="Digite o título da tarefa (3 a 200 caracteres)"
+      [formControl]="form.controls.title"
+      class="rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60 disabled:cursor-not-allowed disabled:opacity-60"
+    />
+  </app-form-field>
+
+  <app-form-field label="Descrição" [errors]="visibleErrors('description')">
+    <span appFormFieldCounter class="text-xs text-secondary-text tabular-nums">
+      {{ descriptionCount() }} / 2000
+    </span>
+    <textarea
+      appFormFieldControl
+      name="description"
+      rows="4"
+      placeholder="Adicione detalhes ou notas para esta tarefa (até 2000 caracteres)"
+      [formControl]="form.controls.description"
+      class="min-h-24 resize-y rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60 disabled:cursor-not-allowed disabled:opacity-60"
+    ></textarea>
+  </app-form-field>
+
+  <app-form-field label="Data de vencimento" [errors]="visibleErrors('dueDate')">
+    <div class="flex flex-col gap-2">
+      <input
+        appFormFieldControl
+        type="date"
+        name="dueDate"
+        [formControl]="form.controls.dueDate"
+        class="rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text disabled:cursor-not-allowed disabled:opacity-60"
+      />
+      <app-button
+        class="self-start"
+        type="button"
+        variant="secondary"
+        [disabled]="!canClearDueDate()"
+        (click)="clearDueDate()"
+      >
+        Remover data
+      </app-button>
+    </div>
+  </app-form-field>
+
+  <div class="flex justify-end">
+    <app-button type="submit" [loading]="saving()" [disabled]="readOnly()">Salvar</app-button>
+  </div>
+</form>

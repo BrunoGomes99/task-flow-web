@@ -13,6 +13,18 @@ import { LucideCircleExclamationPoint } from '@lucide/angular';
 let nextFormFieldId = 0;
 
 @Directive({
+  selector: '[appFormFieldCounter]',
+  host: {
+    '[attr.id]': 'id',
+  },
+})
+export class FormFieldCounter {
+  private static nextId = 0;
+
+  readonly id = `app-form-field-counter-${FormFieldCounter.nextId++}`;
+}
+
+@Directive({
   selector: '[appFormFieldControl]',
   host: {
     '[attr.id]': 'id',
@@ -50,6 +62,7 @@ export class FormField {
   readonly errors = input<readonly string[]>([]);
 
   private readonly control = contentChild(FormFieldControl);
+  private readonly counter = contentChild(FormFieldCounter);
   private readonly fieldId = nextFormFieldId++;
 
   readonly hintId = `app-form-field-${this.fieldId}-hint`;
@@ -59,6 +72,10 @@ export class FormField {
 
   readonly describedBy = computed(() => {
     const ids: string[] = [];
+    const counterId = this.counter()?.id;
+    if (counterId !== undefined) {
+      ids.push(counterId);
+    }
     if (this.hint()) {
       ids.push(this.hintId);
     }
