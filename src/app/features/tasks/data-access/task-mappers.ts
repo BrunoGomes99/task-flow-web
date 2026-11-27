@@ -1,6 +1,12 @@
-import type { PagedTaskDto, TaskDto } from '@core/api/api-models';
+import type {
+  CreateTaskRequest,
+  CreateTaskResult,
+  PagedTaskDto,
+  TaskDto,
+  UpdateTaskRequest,
+} from '@core/api/api-models';
 
-import type { Task, TaskStatus } from '../models/task';
+import type { Task, TaskInput, TaskStatus } from '../models/task';
 
 export interface TaskPage {
   readonly items: readonly Task[];
@@ -18,6 +24,18 @@ export function toTask(dto: TaskDto): Task {
     createdAt: requiredInstant(dto.createdAt, 'createdAt'),
     updatedAt: requiredInstant(dto.updatedAt, 'updatedAt'),
   };
+}
+
+export function toTaskRequest(input: TaskInput): CreateTaskRequest & UpdateTaskRequest {
+  return {
+    title: input.title.trim(),
+    description: blankToEmpty(input.description),
+    dueDate: input.dueAt === null ? null : input.dueAt.toISOString(),
+  };
+}
+
+export function toCreatedTaskId(dto: CreateTaskResult): string {
+  return requiredText(dto.id, 'id');
 }
 
 export function toTaskPage(dto: PagedTaskDto): TaskPage {
@@ -63,6 +81,10 @@ function parseInstant(value: string, field: string): Date {
   }
 
   return date;
+}
+
+function blankToEmpty(value: string): string {
+  return value.trim().length === 0 ? '' : value;
 }
 
 function requiredText(value: string | null | undefined, field: string): string {

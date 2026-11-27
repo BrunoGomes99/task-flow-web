@@ -13,6 +13,12 @@ export const TASK_STATUS_LABELS: Readonly<Record<TaskStatus, string>> = {
   completed: 'Concluída',
 };
 
+export interface TaskInput {
+  readonly title: string;
+  readonly description: string;
+  readonly dueAt: Date | null;
+}
+
 export interface Task {
   readonly id: string;
   readonly title: string;
