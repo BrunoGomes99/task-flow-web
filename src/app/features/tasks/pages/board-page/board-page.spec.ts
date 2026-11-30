@@ -1,3 +1,5 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { ApplicationRef } from '@angular/core';
@@ -5,11 +7,15 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { screen, within } from '@testing-library/angular';
-import userEvent from '@testing-library/user-event';
+import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import type { Observable } from 'rxjs';
 import { Subject } from 'rxjs';
 
+import { ToastStore } from '@core/notifications/toast-store';
+import { SummaryStore } from '@core/task-summary/summary-store';
+
 import { BoardStore } from '../../data-access/board-store';
+import { TaskDeletion } from '../../data-access/task-deletion';
 import { TasksApi, type TaskListQuery, type TaskPage } from '../../data-access/tasks-api';
 import type { Task, TaskStatus } from '../../models/task';
 import { BoardPage } from './board-page';
@@ -19,21 +25,38 @@ interface PendingList {
   readonly response: Subject<TaskPage>;
 }
 
+interface PendingDelete {
+  readonly id: string;
+  readonly response: Subject<void>;
+}
+
 class FakeTasksApi {
   readonly calls: PendingList[] = [];
+  readonly deletes: PendingDelete[] = [];
 
   list(query: TaskListQuery): Observable<TaskPage> {
     const response = new Subject<TaskPage>();
     this.calls.push({ query, response });
     return response.asObservable();
   }
+
+  delete(id: string): Observable<void> {
+    const response = new Subject<void>();
+    this.deletes.push({ id, response });
+    return response.asObservable();
+  }
 }
 
 describe('BoardPage', () => {
   let api: FakeTasksApi;
+  let summaryRefresh: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(24);
+
     api = new FakeTasksApi();
+    summaryRefresh = vi.fn();
     TestBed.configureTestingModule({
       teardown: { destroyAfterEach: true },
       providers: [
@@ -41,17 +64,22 @@ describe('BoardPage', () => {
           {
             path: 'tasks',
             component: BoardPage,
-            providers: [BoardStore],
+            providers: [BoardStore, TaskDeletion],
           },
         ]),
         provideLocationMocks(),
+        Dialog,
         { provide: TasksApi, useValue: api },
+        { provide: SummaryStore, useValue: { refresh: summaryRefresh } },
       ],
     });
   });
 
   afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    TestBed.inject(OverlayContainer).ngOnDestroy();
     TestBed.resetTestingModule();
+    vi.restoreAllMocks();
   });
 
   it('restores filters and columns from the URL', async () => {
@@ -146,6 +174,55 @@ describe('BoardPage', () => {
     expect(queryOf(routerUrl())).toEqual({});
     expect(titleInput()).toHaveValue('');
   });
+
+  it('leaves the task on the board when deletion is cancelled', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openWithPendingTask();
+
+    await user.click(within(column('Pendente')).getByRole('button', { name: 'Excluir tarefa' }));
+    await settle(harness);
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Excluir tarefa' });
+    expect(confirm).toHaveAccessibleDescription(
+      'Você tem certeza que deseja excluir "Tarefa pending"? Esta ação não pode ser desfeita.',
+    );
+    await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.deletes).toHaveLength(0);
+    expect(within(column('Pendente')).getByText('Tarefa pending')).toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('1');
+    expect(summaryRefresh).not.toHaveBeenCalled();
+    expect(toastMessages()).toEqual([]);
+  });
+
+  it('deletes a task from its card after confirmation', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openWithPendingTask();
+
+    await user.click(within(column('Pendente')).getByRole('button', { name: 'Excluir tarefa' }));
+    await settle(harness);
+    await user.click(
+      within(screen.getByRole('alertdialog', { name: 'Excluir tarefa' })).getByRole('button', {
+        name: 'Excluir',
+      }),
+    );
+    await settle(harness);
+
+    expect(api.deletes.map((call) => call.id)).toEqual(['task-pending']);
+    expect(within(column('Pendente')).getByText('Tarefa pending')).toBeInTheDocument();
+
+    api.deletes[0]?.response.next();
+    api.deletes[0]?.response.complete();
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tarefa pending')).not.toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('0');
+    expect(summaryRefresh).toHaveBeenCalledTimes(1);
+    expect(toastMessages()).toEqual(['Tarefa excluída com sucesso.']);
+  });
 });
 
 async function open(url: string): Promise<RouterTestingHarness> {
@@ -196,8 +273,43 @@ function orderSelect(): HTMLElement {
   return screen.getByRole('combobox', { name: 'Ordenar por vencimento' });
 }
 
+async function openWithPendingTask(): Promise<RouterTestingHarness> {
+  const harness = await open('/tasks');
+  const tasksApi = TestBed.inject(TasksApi) as unknown as FakeTasksApi;
+  await vi.waitFor(() => {
+    expect(tasksApi.calls).toHaveLength(3);
+  });
+
+  for (const call of tasksApi.calls) {
+    const page =
+      call.query.status === 'pending'
+        ? pageOf('pending')
+        : { items: [], totalCount: 0, pageNumber: 1 };
+    call.response.next(page);
+    call.response.complete();
+  }
+
+  await settle(harness);
+  return harness;
+}
+
 function column(name: string): HTMLElement {
   return screen.getByRole('region', { name });
+}
+
+function columnCount(name: string): string {
+  const header = column(name).querySelector('header');
+  if (header === null) {
+    throw new Error(`Column ${name} has no header.`);
+  }
+
+  return (header.querySelector('app-badge')?.textContent ?? '').trim();
+}
+
+function toastMessages(): string[] {
+  return TestBed.inject(ToastStore)
+    .toasts()
+    .map((toast) => toast.message);
 }
 
 function pageOf(status: TaskStatus): TaskPage {

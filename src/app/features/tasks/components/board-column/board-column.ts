@@ -39,6 +39,7 @@ export class BoardColumn {
   readonly hasMore = input(false, { transform: booleanAttribute });
   readonly retry = output<void>();
   readonly loadMore = output<void>();
+  readonly deleteTask = output<Task>();
 
   protected readonly headingId = `board-column-${nextColumnId++}`;
   protected readonly label = computed(() => TASK_STATUS_LABELS[this.status()]);
@@ -55,5 +56,9 @@ export class BoardColumn {
 
   protected requestNextPage(): void {
     this.loadMore.emit();
+  }
+
+  protected requestDelete(task: Task): void {
+    this.deleteTask.emit(task);
   }
 }

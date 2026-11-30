@@ -1,14 +1,19 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map, type Observable } from 'rxjs';
 
 import { API_BASE_URL } from '@core/api/api-base-url';
-import type { PagedTaskDto } from '@core/api/api-models';
+import type { CreateTaskResult, PagedTaskDto, TaskDto } from '@core/api/api-models';
+import { SKIP_ERROR_TOAST } from '@core/notifications/skip-error-toast';
 
-import type { TaskStatus } from '../models/task';
-import { toTaskPage, type TaskPage } from './task-mappers';
+import type { Task, TaskInput, TaskStatus } from '../models/task';
+import { toCreatedTaskId, toTask, toTaskPage, toTaskRequest, type TaskPage } from './task-mappers';
 
 export type { TaskPage };
+
+export interface TaskRequestOptions {
+  readonly skipErrorToast?: boolean;
+}
 
 // The API rejects pageSize above 20.
 const PAGE_SIZE = 20;
@@ -43,6 +48,40 @@ export class TasksApi {
     }
 
     return this.http.get<PagedTaskDto>(this.url('/api/tasks'), { params }).pipe(map(toTaskPage));
+  }
+
+  getById(id: string, options?: TaskRequestOptions): Observable<Task> {
+    return this.http
+      .get<TaskDto>(this.url(`/api/tasks/${id}`), this.requestOptions(options))
+      .pipe(map(toTask));
+  }
+
+  create(input: TaskInput, options?: TaskRequestOptions): Observable<string> {
+    return this.http
+      .post<CreateTaskResult>(
+        this.url('/api/tasks'),
+        toTaskRequest(input),
+        this.requestOptions(options),
+      )
+      .pipe(map(toCreatedTaskId));
+  }
+
+  update(id: string, input: TaskInput, options?: TaskRequestOptions): Observable<void> {
+    return this.http
+      .put(this.url(`/api/tasks/${id}`), toTaskRequest(input), this.requestOptions(options))
+      .pipe(map((): void => undefined));
+  }
+
+  delete(id: string, options?: TaskRequestOptions): Observable<void> {
+    return this.http
+      .delete(this.url(`/api/tasks/${id}`), this.requestOptions(options))
+      .pipe(map((): void => undefined));
+  }
+
+  private requestOptions(options?: TaskRequestOptions): { context: HttpContext } {
+    return {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options?.skipErrorToast === true),
+    };
   }
 
   private url(path: string): string {

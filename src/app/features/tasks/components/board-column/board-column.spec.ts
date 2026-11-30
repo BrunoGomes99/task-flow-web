@@ -1,10 +1,18 @@
-import { type ComponentRef } from '@angular/core';
+import { type ComponentRef, Component } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 
 import type { Task, TaskStatus } from '../../models/task';
 import { BoardColumn } from './board-column';
+
+@Component({ template: '' })
+class TaskRouteStub {}
+
+const columnProviders = [
+  provideRouter([{ path: 'tasks', children: [{ path: ':id', component: TaskRouteStub }] }]),
+];
 
 const NOW = new Date(2026, 10, 25, 15, 0, 0);
 const LOCKED_HINT = 'Tarefas concluídas ficam travadas e não podem ser editadas nem movidas.';
@@ -33,6 +41,7 @@ async function renderColumn(
   onRetry?: (value: void) => void,
 ) {
   await render(BoardColumn, {
+    providers: columnProviders,
     inputs: {
       status: overrides.status ?? 'pending',
       tasks: overrides.tasks ?? [],
@@ -101,6 +110,7 @@ describe('BoardColumn', () => {
     try {
       const loadMore = vi.fn();
       const view = await render(BoardColumn, {
+        providers: columnProviders,
         inputs: {
           status: 'pending',
           tasks: [task()],
@@ -145,6 +155,7 @@ describe('BoardColumn', () => {
       `,
       {
         imports: [BoardColumn],
+        providers: columnProviders,
         componentProperties: {
           status: 'pending' as const,
           tasks: [] as Task[],

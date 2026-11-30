@@ -1,0 +1,23 @@
+<app-dialog [title]="data.title">
+  <p [id]="data.descriptionId" class="text-sm text-secondary-text">{{ data.message }}</p>
+  <app-button
+    class="w-full sm:w-auto"
+    appDialogActions
+    variant="secondary"
+    [attr.cdkFocusInitial]="data.tone === 'danger' ? '' : null"
+    (click)="cancel()"
+  >
+    {{ data.cancelLabel }}
+  </app-button>
+  <app-button
+    class="w-full sm:w-auto"
+    appDialogActions
+    [variant]="data.tone === 'danger' ? 'danger' : 'primary'"
+    (click)="confirm()"
+  >
+    @if (data.tone === 'danger') {
+      <svg lucideCircleExclamationPoint class="size-4" aria-hidden="true" />
+    }
+    {{ data.confirmLabel }}
+  </app-button>
+</app-dialog>

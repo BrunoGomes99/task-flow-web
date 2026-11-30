@@ -1,0 +1,13 @@
+/*
+ * The CDK writes width, height and max-* as inline styles on the overlay pane.
+ * On a phone the pane has to cover the viewport, and a class loses to those
+ * inline styles unless the override is !important.
+ */
+@media (width < 40rem) {
+  .cdk-overlay-pane.app-dialog-panel {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+  }
+}

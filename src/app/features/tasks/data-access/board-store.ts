@@ -144,6 +144,73 @@ export class BoardStore {
     this.request({ status, page: 1, filters: this.filters(), mode: 'replace' });
   }
 
+  // Keeps the card in its current column and index. An edit does not re-sort
+  // or follow a status change until the next reload (ADR 0008).
+  replaceTask(task: Task): void {
+    this.state.update((current) => {
+      for (const status of TASK_STATUSES) {
+        const column = current[status];
+        const index = column.items.findIndex((item) => item.id === task.id);
+        if (index < 0) {
+          continue;
+        }
+
+        const items = column.items.slice();
+        items[index] = task;
+        return withColumn(current, status, { ...column, items });
+      }
+
+      return current;
+    });
+  }
+
+  removeTask(id: string): void {
+    this.state.update((current) => {
+      let next = current;
+      for (const status of TASK_STATUSES) {
+        const column = next[status];
+        if (!column.items.some((item) => item.id === id)) {
+          continue;
+        }
+
+        next = withColumn(next, status, {
+          ...column,
+          items: column.items.filter((item) => item.id !== id),
+          totalCount: Math.max(0, column.totalCount - 1),
+        });
+      }
+
+      return next;
+    });
+  }
+
+  // A created card stays at the top until the next reload, even when the column
+  // is sorted descending (ADR 0008). A hidden Pending column, or a task outside
+  // the current text filters, is left out; the caller still confirms creation.
+  addCreatedTask(task: Task): void {
+    if (task.status !== 'pending' || !this.isVisible('pending')) {
+      return;
+    }
+
+    const currentFilters = this.filters();
+    if (
+      !containsText(task.title, currentFilters.title) ||
+      !containsText(task.description, currentFilters.description)
+    ) {
+      return;
+    }
+
+    this.state.update((current) => {
+      const column = current.pending;
+      const alreadyListed = column.items.some((item) => item.id === task.id);
+      return withColumn(current, 'pending', {
+        ...column,
+        items: [task, ...column.items.filter((item) => item.id !== task.id)],
+        totalCount: column.totalCount + (alreadyListed ? 0 : 1),
+      });
+    });
+  }
+
   private reload(filters: BoardFilters): void {
     const visible = new Set(filters.statuses);
     for (const status of TASK_STATUSES) {
@@ -287,6 +354,10 @@ function appendUnique(current: readonly Task[], incoming: readonly Task[]): read
   }
 
   return items;
+}
+
+function containsText(value: string, filter: string): boolean {
+  return filter.length === 0 || value.toLowerCase().includes(filter.toLowerCase());
 }
 
 function sameFilters(previous: BoardFilters, next: BoardFilters): boolean {
