@@ -28,6 +28,7 @@
       [hasMore]="column.hasMore"
       (retry)="retry(column.status)"
       (loadMore)="loadMore(column.status)"
+      (deleteTask)="confirmDelete($event)"
     />
   }
 </div>

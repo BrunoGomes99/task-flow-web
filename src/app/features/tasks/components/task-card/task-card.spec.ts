@@ -63,11 +63,12 @@ describe('TaskCard', () => {
     expect(badge.querySelector('svg')).not.toBeNull();
   });
 
-  it('shows the lock text on a completed card', async () => {
+  it('shows the lock text and a delete action on a completed card', async () => {
     await renderCard(task({ status: 'completed', description: '' }));
 
     expect(screen.getByRole('img', { name: 'Concluída (Travada)' })).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Excluir tarefa' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Editar tarefa' })).not.toBeInTheDocument();
   });
 
   it('links the title and the edit action to the task, keeping the board query', async () => {
@@ -76,6 +77,7 @@ describe('TaskCard', () => {
     const href = '/tasks/task-1?order=desc';
     expect(screen.getByRole('link', { name: 'Estudar Angular' })).toHaveAttribute('href', href);
     expect(screen.getByRole('link', { name: 'Editar tarefa' })).toHaveAttribute('href', href);
+    expect(screen.getByRole('button', { name: 'Excluir tarefa' })).toBeInTheDocument();
   });
 
   it('hides the edit action on a completed card and still links the title', async () => {

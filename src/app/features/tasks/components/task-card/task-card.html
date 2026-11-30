@@ -34,15 +34,25 @@
       }
       {{ dueLabel() }}
     </app-badge>
-    @if (!locked()) {
-      <a
-        class="inline-flex shrink-0 rounded-md p-1 text-accent-text"
-        [routerLink]="taskLink()"
-        queryParamsHandling="preserve"
-        aria-label="Editar tarefa"
+    <div class="flex shrink-0 items-center gap-1">
+      @if (!locked()) {
+        <a
+          class="inline-flex shrink-0 rounded-md p-1 text-accent-text"
+          [routerLink]="taskLink()"
+          queryParamsHandling="preserve"
+          aria-label="Editar tarefa"
+        >
+          <svg lucidePencil class="size-3.5" aria-hidden="true" />
+        </a>
+      }
+      <button
+        type="button"
+        class="inline-flex shrink-0 rounded-md p-1 text-danger"
+        aria-label="Excluir tarefa"
+        (click)="requestDelete()"
       >
-        <svg lucidePencil class="size-3.5" aria-hidden="true" />
-      </a>
-    }
+        <svg lucideTrash2 class="size-3.5" aria-hidden="true" />
+      </button>
+    </div>
   </div>
 </article>

@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideCalendar,
   LucideCircleExclamationPoint,
   LucideLock,
   LucidePencil,
+  LucideTrash2,
 } from '@lucide/angular';
 
 import { Badge, type BadgeVariant } from '../../../../shared/ui/badge/badge';
@@ -19,6 +20,7 @@ import type { Task } from '../../models/task';
     LucideCircleExclamationPoint,
     LucideLock,
     LucidePencil,
+    LucideTrash2,
     RouterLink,
   ],
   templateUrl: './task-card.html',
@@ -30,6 +32,7 @@ import type { Task } from '../../models/task';
 export class TaskCard {
   readonly task = input.required<Task>();
   readonly now = input.required<Date>();
+  readonly deleteTask = output<Task>();
 
   protected readonly locked = computed(() => this.task().status === 'completed');
   protected readonly taskLink = computed(() => ['/tasks', this.task().id]);
@@ -61,4 +64,8 @@ export class TaskCard {
 
     return this.task().dueAt === null ? 'neutral' : 'status';
   });
+
+  protected requestDelete(): void {
+    this.deleteTask.emit(this.task());
+  }
 }

@@ -8,18 +8,20 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LucideLock } from '@lucide/angular';
+import { LucideLock, LucideTrash2 } from '@lucide/angular';
 import { switchMap } from 'rxjs';
 
 import { ApiError } from '@core/api/api-error';
 import { API_ERROR_CODES } from '@core/api/error-codes';
 import { ToastStore } from '@core/notifications/toast-store';
 import { SummaryStore } from '@core/task-summary/summary-store';
-import { DialogFrame } from '@shared/ui/dialog/dialog';
+import { Button } from '@shared/ui/button/button';
+import { DialogActions, DialogFrame } from '@shared/ui/dialog/dialog';
 import { endOfLocalDay, parseLocalDateString } from '@shared/utils/date';
 
 import { TaskForm, type TaskFormValue } from '../../components/task-form/task-form';
 import { BoardStore } from '../../data-access/board-store';
+import { TaskDeletion } from '../../data-access/task-deletion';
 import { TasksApi } from '../../data-access/tasks-api';
 import type { Task, TaskInput } from '../../models/task';
 
@@ -38,7 +40,7 @@ const NO_FIELD_ERRORS: Readonly<Record<string, readonly string[]>> = {};
 
 @Component({
   selector: 'app-task-dialog',
-  imports: [DialogFrame, LucideLock, TaskForm],
+  imports: [Button, DialogActions, DialogFrame, LucideLock, LucideTrash2, TaskForm],
   templateUrl: './task-dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -47,6 +49,7 @@ export class TaskDialog {
   private readonly dialogRef = inject(DialogRef<void>);
   private readonly tasksApi = inject(TasksApi);
   private readonly board = inject(BoardStore);
+  private readonly deletion = inject(TaskDeletion);
   private readonly summary = inject(SummaryStore);
   private readonly toasts = inject(ToastStore);
   private readonly destroyRef = inject(DestroyRef);
@@ -97,6 +100,22 @@ export class TaskDialog {
             this.fieldErrors.set(error.fieldErrors);
           }
         },
+      });
+  }
+
+  protected confirmDelete(): void {
+    const current = this.loaded();
+    if (current === null || this.saving()) {
+      return;
+    }
+
+    this.deletion
+      .confirmAndDelete(current)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((removed) => {
+        if (removed) {
+          this.dialogRef.close();
+        }
       });
   }
 

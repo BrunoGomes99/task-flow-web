@@ -27,4 +27,16 @@
       (save)="save($event)"
     />
   }
+  @if (!creating && !loading() && loaded()) {
+    <app-button
+      appDialogActions
+      class="w-full sm:w-auto"
+      variant="danger"
+      [disabled]="saving()"
+      (click)="confirmDelete()"
+    >
+      <svg lucideTrash2 class="size-4" aria-hidden="true" />
+      Excluir
+    </app-button>
+  }
 </app-dialog>

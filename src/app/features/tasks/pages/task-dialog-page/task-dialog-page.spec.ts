@@ -16,6 +16,7 @@ import { SummaryStore } from '@core/task-summary/summary-store';
 import { endOfLocalDay, parseLocalDateString, toLocalDateString } from '@shared/utils/date';
 
 import { BoardStore } from '../../data-access/board-store';
+import { TaskDeletion } from '../../data-access/task-deletion';
 import {
   TasksApi,
   type TaskListQuery,
@@ -50,11 +51,17 @@ interface PendingUpdate {
   readonly response: Subject<void>;
 }
 
+interface PendingDelete {
+  readonly id: string;
+  readonly response: Subject<void>;
+}
+
 class FakeTasksApi {
   readonly lists: PendingList[] = [];
   readonly creates: PendingCreate[] = [];
   readonly reads: PendingRead[] = [];
   readonly updates: PendingUpdate[] = [];
+  readonly deletes: PendingDelete[] = [];
 
   list(query: TaskListQuery): Observable<TaskPage> {
     const response = new Subject<TaskPage>();
@@ -84,6 +91,12 @@ class FakeTasksApi {
     });
     return response.asObservable();
   }
+
+  delete(id: string): Observable<void> {
+    const response = new Subject<void>();
+    this.deletes.push({ id, response });
+    return response.asObservable();
+  }
 }
 
 describe('TaskDialogPage', () => {
@@ -104,7 +117,7 @@ describe('TaskDialogPage', () => {
             {
               path: 'tasks',
               component: BoardPage,
-              providers: [BoardStore],
+              providers: [BoardStore, TaskDeletion],
               children: [
                 { path: 'new', component: TaskDialogPage },
                 { path: ':id', component: TaskDialogPage },
@@ -376,6 +389,7 @@ describe('TaskDialogPage', () => {
     expect(within(dialog).getByLabelText('Data de vencimento')).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Remover data' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Excluir' })).toBeEnabled();
     expect(api.updates).toHaveLength(0);
   });
 
@@ -483,6 +497,73 @@ describe('TaskDialogPage', () => {
     );
     expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeEnabled();
     expect(toastMessages()).toEqual([]);
+  });
+
+  it('deletes a task from the dialog after confirmation', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }), [
+      task('antiga', { title: 'Antiga', description: 'Conta' }),
+    ]);
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+    await settle(harness);
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Excluir tarefa' });
+    expect(confirm).toHaveAccessibleDescription(
+      'Você tem certeza que deseja excluir "Antiga"? Esta ação não pode ser desfeita.',
+    );
+    expect(within(confirm).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    await user.click(within(confirm).getByRole('button', { name: 'Excluir' }));
+    await settle(harness);
+
+    expect(api.deletes.map((call) => call.id)).toEqual(['antiga']);
+    expect(screen.getByRole('dialog', { name: 'Tarefa' })).toBeInTheDocument();
+    expect(cardTitles('Pendente')).toEqual(['Antiga']);
+
+    api.deletes[0]?.response.next();
+    api.deletes[0]?.response.complete();
+    await vi.waitFor(() => {
+      expect(pathOf(routerUrl())).toBe('/tasks');
+    });
+    await settle(harness);
+
+    expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Antiga', hidden: true })).not.toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('0');
+    expect(summaryRefresh).toHaveBeenCalledTimes(1);
+    expect(toastMessages()).toEqual(['Tarefa excluída com sucesso.']);
+  });
+
+  it('removes the card when deletion answers that the task is already gone', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('sumiu', { title: 'Sumiu', description: 'Conta' }), [
+      task('sumiu', { title: 'Sumiu', description: 'Conta' }),
+    ]);
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir' }));
+    await settle(harness);
+    await user.click(
+      within(screen.getByRole('alertdialog', { name: 'Excluir tarefa' })).getByRole('button', {
+        name: 'Excluir',
+      }),
+    );
+    await settle(harness);
+
+    api.deletes[0]?.response.error(apiError(404, API_ERROR_CODES.taskNotFound));
+    await vi.waitFor(() => {
+      expect(pathOf(routerUrl())).toBe('/tasks');
+    });
+    await settle(harness);
+
+    expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sumiu', hidden: true })).not.toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('0');
+    expect(summaryRefresh).not.toHaveBeenCalled();
+    expect(toastMessages()).toEqual(['Tarefa não encontrada.']);
   });
 });
 
