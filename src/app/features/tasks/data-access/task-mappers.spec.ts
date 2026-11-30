@@ -1,6 +1,7 @@
-import type { PagedTaskDto, TaskDto } from '@core/api/api-models';
+import type { CreateTaskResult, PagedTaskDto, TaskDto } from '@core/api/api-models';
 
-import { toTask, toTaskPage } from './task-mappers';
+import type { TaskInput } from '../models/task';
+import { toCreatedTaskId, toTask, toTaskPage, toTaskRequest } from './task-mappers';
 
 const createdAt = '2026-11-18T12:00:00.000Z';
 const updatedAt = '2026-11-19T08:30:00.000Z';
@@ -90,5 +91,55 @@ describe('toTaskPage', () => {
     expect(() => toTaskPage({ items: null, pageNumber: 1, totalCount: 0 })).toThrow(/items/);
     expect(() => toTaskPage({ items: [], totalCount: 0 })).toThrow(/pageNumber/);
     expect(() => toTaskPage({ items: [], pageNumber: 1 })).toThrow(/totalCount/);
+  });
+});
+
+describe('toTaskRequest', () => {
+  it('trims the title, keeps a description, and serializes dueAt with toISOString', () => {
+    const dueAt = new Date('2026-11-21T02:59:59.000Z');
+    const input: TaskInput = {
+      title: '  Pagar boleto  ',
+      description: '  Conta de luz  ',
+      dueAt,
+    };
+
+    expect(toTaskRequest(input)).toEqual({
+      title: 'Pagar boleto',
+      description: '  Conta de luz  ',
+      dueDate: dueAt.toISOString(),
+    });
+  });
+
+  it('sends an empty description when it is blank and null when there is no due date', () => {
+    const input: TaskInput = {
+      title: 'Pagar boleto',
+      description: '   ',
+      dueAt: null,
+    };
+
+    expect(toTaskRequest(input)).toEqual({
+      title: 'Pagar boleto',
+      description: '',
+      dueDate: null,
+    });
+  });
+
+  it('sends an empty description when it is already empty', () => {
+    expect(toTaskRequest({ title: 'Pagar boleto', description: '', dueAt: null }).description).toBe(
+      '',
+    );
+  });
+});
+
+describe('toCreatedTaskId', () => {
+  it('maps the created task id', () => {
+    const dto: CreateTaskResult = { id: 'task-9' };
+
+    expect(toCreatedTaskId(dto)).toBe('task-9');
+  });
+
+  it('rejects a create response without an id', () => {
+    expect(() => toCreatedTaskId({})).toThrow(/id/);
+    expect(() => toCreatedTaskId({ id: '' })).toThrow(/id/);
   });
 });

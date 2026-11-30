@@ -1,6 +1,13 @@
 <article class="rounded-xl border border-border bg-surface p-4">
   <div class="mb-2 flex items-start justify-between gap-2">
-    <h3 class="min-w-0 flex-1 line-clamp-2 text-sm font-bold">{{ task().title }}</h3>
+    <h3 class="min-w-0 flex-1 text-sm font-bold">
+      <a
+        class="line-clamp-2 rounded-sm hover:text-accent-text"
+        [routerLink]="taskLink()"
+        queryParamsHandling="preserve"
+        >{{ task().title }}</a
+      >
+    </h3>
     @if (locked()) {
       <span
         class="inline-flex shrink-0 items-center rounded-md border border-border p-1 text-accent-text"
@@ -18,7 +25,7 @@
     </p>
   }
 
-  <div class="border-t border-border pt-2">
+  <div class="flex items-center justify-between gap-2 border-t border-border pt-2">
     <app-badge [variant]="dueVariant()">
       @if (overdue()) {
         <svg lucideCircleExclamationPoint class="size-3.5 shrink-0" aria-hidden="true" />
@@ -27,5 +34,25 @@
       }
       {{ dueLabel() }}
     </app-badge>
+    <div class="flex shrink-0 items-center gap-1">
+      @if (!locked()) {
+        <a
+          class="inline-flex shrink-0 rounded-md p-1 text-accent-text"
+          [routerLink]="taskLink()"
+          queryParamsHandling="preserve"
+          aria-label="Editar tarefa"
+        >
+          <svg lucidePencil class="size-3.5" aria-hidden="true" />
+        </a>
+      }
+      <button
+        type="button"
+        class="inline-flex shrink-0 rounded-md p-1 text-danger"
+        aria-label="Excluir tarefa"
+        (click)="requestDelete()"
+      >
+        <svg lucideTrash2 class="size-3.5" aria-hidden="true" />
+      </button>
+    </div>
   </div>
 </article>
