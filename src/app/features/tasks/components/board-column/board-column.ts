@@ -37,9 +37,11 @@ export class BoardColumn {
   readonly loadingMore = input(false, { transform: booleanAttribute });
   readonly error = input(false, { transform: booleanAttribute });
   readonly hasMore = input(false, { transform: booleanAttribute });
+  readonly pendingTaskIds = input<ReadonlySet<string>>(new Set());
   readonly retry = output<void>();
   readonly loadMore = output<void>();
   readonly deleteTask = output<Task>();
+  readonly moveTask = output<{ readonly task: Task; readonly target: TaskStatus }>();
 
   protected readonly headingId = `board-column-${nextColumnId++}`;
   protected readonly label = computed(() => TASK_STATUS_LABELS[this.status()]);
@@ -60,5 +62,9 @@ export class BoardColumn {
 
   protected requestDelete(task: Task): void {
     this.deleteTask.emit(task);
+  }
+
+  protected requestMove(task: Task, target: TaskStatus): void {
+    this.moveTask.emit({ task, target });
   }
 }

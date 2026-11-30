@@ -10,6 +10,9 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { LucidePlus } from '@lucide/angular';
+import { take } from 'rxjs';
+
+import { ConfirmDialog } from '@shared/ui/confirm-dialog/confirm-dialog';
 
 import { BoardColumn } from '../../components/board-column/board-column';
 import { FiltersBar } from '../../components/filters-bar/filters-bar';
@@ -33,12 +36,14 @@ export class BoardPage {
   private readonly router = inject(Router);
   private readonly store = inject(BoardStore);
   private readonly deletion = inject(TaskDeletion);
+  private readonly confirm = inject(ConfirmDialog);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly queryParamMap = toSignal(this.route.queryParamMap, { requireSync: true });
 
   protected readonly filters = computed(() => parseBoardFilters(this.queryParamMap()).filters);
   protected readonly columns = this.store.columns;
+  protected readonly pendingTaskIds = this.store.pendingTaskIds;
   protected readonly now = new Date();
 
   constructor() {
@@ -82,5 +87,27 @@ export class BoardPage {
 
   protected confirmDelete(task: Task): void {
     this.deletion.confirmAndDelete(task).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  protected requestMove(request: { readonly task: Task; readonly target: TaskStatus }): void {
+    if (request.target !== 'completed') {
+      this.store.moveTask(request.task.id, request.target);
+      return;
+    }
+
+    this.confirm
+      .open({
+        title: 'Concluir tarefa',
+        message: `Concluir "${request.task.title}"? Tarefas concluídas ficam travadas e não podem mais ser editadas nem movidas.`,
+        confirmLabel: 'Concluir',
+        cancelLabel: 'Cancelar',
+        tone: 'default',
+      })
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        if (confirmed) {
+          this.store.moveTask(request.task.id, request.target);
+        }
+      });
   }
 }

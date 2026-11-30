@@ -26,9 +26,11 @@
       [loadingMore]="column.loadingMore"
       [error]="column.error"
       [hasMore]="column.hasMore"
+      [pendingTaskIds]="pendingTaskIds()"
       (retry)="retry(column.status)"
       (loadMore)="loadMore(column.status)"
       (deleteTask)="confirmDelete($event)"
+      (moveTask)="requestMove($event)"
     />
   }
 </div>

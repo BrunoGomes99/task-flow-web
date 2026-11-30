@@ -50,7 +50,13 @@
       <div class="flex flex-col gap-3" role="list">
         @for (task of tasks(); track task.id) {
           <div role="listitem">
-            <app-task-card [task]="task" [now]="now()" (deleteTask)="requestDelete(task)" />
+            <app-task-card
+              [task]="task"
+              [now]="now()"
+              [pending]="pendingTaskIds().has(task.id)"
+              (deleteTask)="requestDelete(task)"
+              (move)="requestMove(task, $event)"
+            />
           </div>
         }
       </div>
