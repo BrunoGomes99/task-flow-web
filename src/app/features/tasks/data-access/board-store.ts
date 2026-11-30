@@ -144,6 +144,46 @@ export class BoardStore {
     this.request({ status, page: 1, filters: this.filters(), mode: 'replace' });
   }
 
+  // Keeps the card in its current column and index. An edit does not re-sort
+  // or follow a status change until the next reload (ADR 0008).
+  replaceTask(task: Task): void {
+    this.state.update((current) => {
+      for (const status of TASK_STATUSES) {
+        const column = current[status];
+        const index = column.items.findIndex((item) => item.id === task.id);
+        if (index < 0) {
+          continue;
+        }
+
+        const items = column.items.slice();
+        items[index] = task;
+        return withColumn(current, status, { ...column, items });
+      }
+
+      return current;
+    });
+  }
+
+  removeTask(id: string): void {
+    this.state.update((current) => {
+      let next = current;
+      for (const status of TASK_STATUSES) {
+        const column = next[status];
+        if (!column.items.some((item) => item.id === id)) {
+          continue;
+        }
+
+        next = withColumn(next, status, {
+          ...column,
+          items: column.items.filter((item) => item.id !== id),
+          totalCount: Math.max(0, column.totalCount - 1),
+        });
+      }
+
+      return next;
+    });
+  }
+
   // A created card stays at the top until the next reload, even when the column
   // is sorted descending (ADR 0008). A hidden Pending column, or a task outside
   // the current text filters, is left out; the caller still confirms creation.

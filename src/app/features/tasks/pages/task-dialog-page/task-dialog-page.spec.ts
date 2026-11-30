@@ -10,12 +10,18 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { type Observable, Subject } from 'rxjs';
 
 import { ApiError } from '@core/api/api-error';
+import { API_ERROR_CODES } from '@core/api/error-codes';
 import { ToastStore } from '@core/notifications/toast-store';
 import { SummaryStore } from '@core/task-summary/summary-store';
 import { endOfLocalDay, parseLocalDateString, toLocalDateString } from '@shared/utils/date';
 
 import { BoardStore } from '../../data-access/board-store';
-import { TasksApi, type TaskListQuery, type TaskPage } from '../../data-access/tasks-api';
+import {
+  TasksApi,
+  type TaskListQuery,
+  type TaskPage,
+  type TaskRequestOptions,
+} from '../../data-access/tasks-api';
 import type { Task, TaskInput } from '../../models/task';
 import { tasksRoutes } from '../../tasks.routes';
 import { BoardPage } from '../board-page/board-page';
@@ -33,13 +39,22 @@ interface PendingCreate {
 
 interface PendingRead {
   readonly id: string;
+  readonly skipErrorToast: boolean;
   readonly response: Subject<Task>;
+}
+
+interface PendingUpdate {
+  readonly id: string;
+  readonly input: TaskInput;
+  readonly skipErrorToast: boolean;
+  readonly response: Subject<void>;
 }
 
 class FakeTasksApi {
   readonly lists: PendingList[] = [];
   readonly creates: PendingCreate[] = [];
   readonly reads: PendingRead[] = [];
+  readonly updates: PendingUpdate[] = [];
 
   list(query: TaskListQuery): Observable<TaskPage> {
     const response = new Subject<TaskPage>();
@@ -53,9 +68,20 @@ class FakeTasksApi {
     return response.asObservable();
   }
 
-  getById(id: string): Observable<Task> {
+  getById(id: string, options?: TaskRequestOptions): Observable<Task> {
     const response = new Subject<Task>();
-    this.reads.push({ id, response });
+    this.reads.push({ id, skipErrorToast: options?.skipErrorToast === true, response });
+    return response.asObservable();
+  }
+
+  update(id: string, input: TaskInput, options?: TaskRequestOptions): Observable<void> {
+    const response = new Subject<void>();
+    this.updates.push({
+      id,
+      input,
+      skipErrorToast: options?.skipErrorToast === true,
+      response,
+    });
     return response.asObservable();
   }
 }
@@ -233,6 +259,231 @@ describe('TaskDialogPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Pendente' })).toBeInTheDocument();
   });
+
+  it('updates a task in place and sends the original due instant when the date did not change', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const originalDue = new Date('2020-05-01T10:00:00.000Z');
+    const harness = await open('/tasks/antiga?order=desc');
+    await vi.waitFor(() => {
+      expect(api.reads.map((call) => call.id)).toEqual(['antiga']);
+    });
+    await settle(harness);
+
+    expect(screen.getByRole('status', { name: 'Carregando tarefa' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
+    expect(api.reads[0]?.skipErrorToast).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(api.lists).toHaveLength(3);
+    });
+    flushLists([
+      task('nova', { title: 'Nova' }),
+      task('antiga', { title: 'Antiga', description: 'Conta', dueAt: originalDue }),
+    ]);
+    api.reads[0]?.response.next(
+      task('antiga', { title: 'Antiga', description: 'Conta', dueAt: originalDue }),
+    );
+    await settle(harness);
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    expect(screen.queryByText(/concluída e travada/i)).not.toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('Título'));
+    await user.type(within(dialog).getByLabelText('Título'), 'Antiga revisada');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await settle(harness);
+
+    expect(api.updates).toEqual([
+      expect.objectContaining({
+        id: 'antiga',
+        skipErrorToast: true,
+        input: {
+          title: 'Antiga revisada',
+          description: 'Conta',
+          dueAt: originalDue,
+        },
+      }),
+    ]);
+    expect(screen.getByRole('dialog', { name: 'Tarefa' })).toBeInTheDocument();
+
+    api.updates[0]?.response.next();
+    await vi.waitFor(() => {
+      expect(pathOf(routerUrl())).toBe('/tasks');
+    });
+    await settle(harness);
+
+    expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(cardTitles('Pendente')).toEqual(['Nova', 'Antiga revisada']);
+    expect(columnCount('Pendente')).toBe('2');
+    expect(summaryRefresh).not.toHaveBeenCalled();
+    expect(toastMessages()).toEqual(['Tarefa atualizada com sucesso.']);
+  });
+
+  it('sends the end of the local day when the due date changes', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(
+      task('antiga', { title: 'Antiga', description: 'Conta', dueAt: null }),
+    );
+
+    const tomorrow = day(1);
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    setInputValue(within(dialog).getByLabelText('Data de vencimento'), tomorrow);
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await settle(harness);
+
+    expect(api.updates.map((call) => call.input.dueAt)).toEqual([
+      endOfLocalDay(parseLocalDateString(tomorrow)),
+    ]);
+  });
+
+  it('sends null when the due date is cleared', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(
+      task('antiga', {
+        title: 'Antiga',
+        description: 'Conta',
+        dueAt: endOfLocalDay(parseLocalDateString(day(2))),
+      }),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.click(within(dialog).getByRole('button', { name: 'Remover data' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await settle(harness);
+
+    expect(api.updates.map((call) => call.input)).toEqual([
+      { title: 'Antiga', description: 'Conta', dueAt: null },
+    ]);
+  });
+
+  it('shows a completed task as read-only with the locked notice', async () => {
+    await openLoaded(
+      task('feita', {
+        title: 'Publicar versão',
+        description: 'Notas',
+        status: 'completed',
+        dueAt: endOfLocalDay(parseLocalDateString(day(1))),
+      }),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    const notice = within(dialog).getByText(
+      'Esta tarefa está concluída e travada. Ela não pode ser editada nem movida.',
+    );
+    expect(notice.parentElement?.querySelector('svg')).not.toBeNull();
+    expect(within(dialog).getByLabelText('Título')).toBeDisabled();
+    expect(within(dialog).getByLabelText('Descrição')).toBeDisabled();
+    expect(within(dialog).getByLabelText('Data de vencimento')).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Remover data' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    expect(api.updates).toHaveLength(0);
+  });
+
+  it('closes with a not-found toast and removes the card when the task does not exist', async () => {
+    const harness = await open('/tasks/sumiu?order=desc');
+    await vi.waitFor(() => {
+      expect(api.lists).toHaveLength(3);
+      expect(api.reads.map((call) => call.id)).toEqual(['sumiu']);
+    });
+    flushLists([task('sumiu', { title: 'Sumiu' })]);
+    await settle(harness);
+    expect(cardTitles('Pendente')).toEqual(['Sumiu']);
+
+    api.reads[0]?.response.error(apiError(404, API_ERROR_CODES.taskNotFound));
+    await vi.waitFor(() => {
+      expect(pathOf(routerUrl())).toBe('/tasks');
+    });
+    await settle(harness);
+
+    expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Sumiu', hidden: true })).not.toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('0');
+    expect(toastMessages()).toEqual(['Tarefa não encontrada.']);
+    expect(summaryRefresh).not.toHaveBeenCalled();
+  });
+
+  it('reloads a task as read-only when saving answers that it is locked', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }), [
+      task('antiga', { title: 'Antiga', description: 'Conta' }),
+    ]);
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.clear(within(dialog).getByLabelText('Título'));
+    await user.type(within(dialog).getByLabelText('Título'), 'Antiga revisada');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await settle(harness);
+
+    api.updates[0]?.response.error(apiError(409, API_ERROR_CODES.taskLocked));
+    await settle(harness);
+
+    expect(toastMessages()).toEqual(['Esta tarefa foi concluída e não pode mais ser editada.']);
+    expect(pathOf(routerUrl())).toBe('/tasks/antiga');
+    expect(api.reads.map((call) => call.skipErrorToast)).toEqual([true, true]);
+    expect(cardTitles('Pendente')).toEqual(['Antiga']);
+
+    api.reads[1]?.response.next(
+      task('antiga', { title: 'Antiga', description: 'Conta', status: 'completed' }),
+    );
+    await settle(harness);
+
+    expect(screen.getByRole('dialog', { name: 'Tarefa' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Esta tarefa está concluída e travada. Ela não pode ser editada nem movida.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Título')).toBeDisabled();
+    expect(cardTitles('Pendente')).toEqual(['Antiga']);
+    expect(summaryRefresh).not.toHaveBeenCalled();
+  });
+
+  it('shows a past due date from the API under the due date field', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.clear(within(dialog).getByLabelText('Título'));
+    await user.type(within(dialog).getByLabelText('Título'), 'Antiga revisada');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await settle(harness);
+
+    api.updates[0]?.response.error(apiError(400, API_ERROR_CODES.taskDueDateInPast));
+    await settle(harness);
+
+    expect(pathOf(routerUrl())).toBe('/tasks/antiga');
+    expect(within(dialog).getByLabelText('Data de vencimento')).toHaveAccessibleDescription(
+      /A data de vencimento não pode estar no passado\./,
+    );
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeEnabled();
+    expect(toastMessages()).toEqual([]);
+  });
+
+  it('shows API validation errors inline and keeps the dialog open', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.clear(within(dialog).getByLabelText('Título'));
+    await user.type(within(dialog).getByLabelText('Título'), 'Antiga revisada');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await settle(harness);
+
+    api.updates[0]?.response.error(
+      apiError(400, API_ERROR_CODES.requestValidationFailed, {
+        title: ['Informe um título válido.'],
+      }),
+    );
+    await settle(harness);
+
+    expect(pathOf(routerUrl())).toBe('/tasks/antiga');
+    expect(within(dialog).getByLabelText('Título')).toHaveAccessibleDescription(
+      /Informe um título válido\./,
+    );
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeEnabled();
+    expect(toastMessages()).toEqual([]);
+  });
 });
 
 async function open(url: string): Promise<RouterTestingHarness> {
@@ -279,7 +530,37 @@ function day(offset: number): string {
   return toLocalDateString(date);
 }
 
-function task(id: string, overrides: Partial<Omit<Task, 'id' | 'status'>> = {}): Task {
+async function openLoaded(
+  loaded: Task,
+  pending: readonly Task[] = [],
+): Promise<RouterTestingHarness> {
+  const harness = await open(`/tasks/${loaded.id}?order=desc`);
+  await vi.waitFor(() => {
+    expect(apiReads()).toContain(loaded.id);
+    expect((TestBed.inject(TasksApi) as unknown as FakeTasksApi).lists).toHaveLength(3);
+  });
+  flushLists(pending);
+  const read = (TestBed.inject(TasksApi) as unknown as FakeTasksApi).reads.find(
+    (call) => call.id === loaded.id,
+  );
+  read?.response.next(loaded);
+  await settle(harness);
+  return harness;
+}
+
+function apiReads(): string[] {
+  return (TestBed.inject(TasksApi) as unknown as FakeTasksApi).reads.map((call) => call.id);
+}
+
+function apiError(
+  status: number,
+  code: string,
+  fieldErrors: Record<string, string[]> = {},
+): ApiError {
+  return new ApiError({ status, code, message: code, fieldErrors });
+}
+
+function task(id: string, overrides: Partial<Omit<Task, 'id'>> = {}): Task {
   return {
     id,
     title: id,
@@ -304,8 +585,8 @@ function setInputValue(element: HTMLElement, value: string): void {
 
 function cardTitles(columnName: string): string[] {
   return within(column(columnName))
-    .getAllByRole('heading', { level: 3 })
-    .map((heading) => heading.textContent ?? '');
+    .getAllByRole('heading', { level: 3, hidden: true })
+    .map((heading) => (heading.textContent ?? '').trim());
 }
 
 function columnCount(columnName: string): string {

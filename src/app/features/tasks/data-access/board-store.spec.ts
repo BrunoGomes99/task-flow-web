@@ -398,4 +398,79 @@ describe('BoardStore', () => {
     expect(api.calls).toHaveLength(callsBefore);
     expect(column('pending')).toMatchObject({ items: [], totalCount: 0 });
   });
+
+  it('replaces a task in place without moving it or changing the counter', () => {
+    connect();
+    settle();
+    lastCall('inProgress').response.next({
+      items: [
+        task('a', 'inProgress'),
+        task('b', 'inProgress', { title: 'Antiga' }),
+        task('c', 'inProgress'),
+      ],
+      totalCount: 3,
+      pageNumber: 1,
+    });
+
+    store.replaceTask(
+      task('b', 'completed', { title: 'Revisada', description: 'Nota', dueAt: null }),
+    );
+
+    expect(column('inProgress').items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+    expect(column('inProgress').items[1]).toMatchObject({
+      title: 'Revisada',
+      description: 'Nota',
+      status: 'completed',
+      dueAt: null,
+    });
+    expect(column('inProgress').totalCount).toBe(3);
+    expect(column('completed').items).toEqual([]);
+    expect(column('pending').items).toEqual([]);
+  });
+
+  it('leaves the board unchanged when replacing a task that is not loaded', () => {
+    connect();
+    settle();
+    lastCall('pending').response.next({
+      items: [task('a', 'pending', { title: 'Antiga' })],
+      totalCount: 1,
+      pageNumber: 1,
+    });
+
+    store.replaceTask(task('missing', 'pending', { title: 'Nova' }));
+
+    expect(column('pending').items.map((item) => item.id)).toEqual(['a']);
+    expect(column('pending').items[0]?.title).toBe('Antiga');
+    expect(column('pending').totalCount).toBe(1);
+  });
+
+  it('removes a loaded task and decrements its column counter', () => {
+    connect();
+    settle();
+    lastCall('pending').response.next({
+      items: [task('a', 'pending'), task('b', 'pending')],
+      totalCount: 4,
+      pageNumber: 1,
+    });
+
+    store.removeTask('a');
+
+    expect(column('pending').items.map((item) => item.id)).toEqual(['b']);
+    expect(column('pending').totalCount).toBe(3);
+  });
+
+  it('leaves the board unchanged when removing a task that is not loaded', () => {
+    connect();
+    settle();
+    lastCall('pending').response.next({
+      items: [task('a', 'pending')],
+      totalCount: 1,
+      pageNumber: 1,
+    });
+
+    store.removeTask('missing');
+
+    expect(column('pending').items.map((item) => item.id)).toEqual(['a']);
+    expect(column('pending').totalCount).toBe(1);
+  });
 });

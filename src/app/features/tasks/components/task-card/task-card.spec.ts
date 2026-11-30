@@ -1,7 +1,14 @@
+import { provideLocationMocks } from '@angular/common/testing';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { render, screen } from '@testing-library/angular';
 
 import type { Task } from '../../models/task';
 import { TaskCard } from './task-card';
+
+@Component({ template: '' })
+class TaskRouteStub {}
 
 const NOW = new Date(2026, 10, 25, 15, 0, 0);
 
@@ -19,7 +26,15 @@ function task(overrides: Partial<Task> = {}): Task {
 }
 
 async function renderCard(value: Task) {
-  await render(TaskCard, { inputs: { task: value, now: NOW } });
+  const view = await render(TaskCard, {
+    inputs: { task: value, now: NOW },
+    providers: [
+      provideLocationMocks(),
+      provideRouter([{ path: 'tasks', children: [{ path: ':id', component: TaskRouteStub }] }]),
+    ],
+  });
+  await TestBed.inject(Router).navigateByUrl('/tasks?order=desc');
+  view.fixture.detectChanges();
 }
 
 describe('TaskCard', () => {
@@ -53,6 +68,24 @@ describe('TaskCard', () => {
 
     expect(screen.getByRole('img', { name: 'Concluída (Travada)' })).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('links the title and the edit action to the task, keeping the board query', async () => {
+    await renderCard(task());
+
+    const href = '/tasks/task-1?order=desc';
+    expect(screen.getByRole('link', { name: 'Estudar Angular' })).toHaveAttribute('href', href);
+    expect(screen.getByRole('link', { name: 'Editar tarefa' })).toHaveAttribute('href', href);
+  });
+
+  it('hides the edit action on a completed card and still links the title', async () => {
+    await renderCard(task({ status: 'completed', description: '' }));
+
+    expect(screen.getByRole('link', { name: 'Estudar Angular' })).toHaveAttribute(
+      'href',
+      '/tasks/task-1?order=desc',
+    );
+    expect(screen.queryByRole('link', { name: 'Editar tarefa' })).not.toBeInTheDocument();
   });
 
   it('ignores overdue on a completed card', async () => {
