@@ -7,7 +7,8 @@ import {
   untracked,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { LucidePlus } from '@lucide/angular';
 
 import { BoardColumn } from '../../components/board-column/board-column';
 import { FiltersBar } from '../../components/filters-bar/filters-bar';
@@ -18,7 +19,7 @@ import type { TaskStatus } from '../../models/task';
 
 @Component({
   selector: 'app-board-page',
-  imports: [BoardColumn, FiltersBar],
+  imports: [BoardColumn, FiltersBar, LucidePlus, RouterLink, RouterOutlet],
   templateUrl: './board-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {

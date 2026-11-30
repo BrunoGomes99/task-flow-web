@@ -27,7 +27,11 @@ function filters(overrides: Partial<BoardFilters> = {}): BoardFilters {
   return { ...DEFAULT_BOARD_FILTERS, ...overrides };
 }
 
-function task(id: string, status: TaskStatus): Task {
+function task(
+  id: string,
+  status: TaskStatus,
+  overrides: Partial<Omit<Task, 'id' | 'status'>> = {},
+): Task {
   return {
     id,
     title: id,
@@ -36,6 +40,7 @@ function task(id: string, status: TaskStatus): Task {
     dueAt: null,
     createdAt: new Date('2026-11-20T15:00:00.000Z'),
     updatedAt: new Date('2026-11-20T15:00:00.000Z'),
+    ...overrides,
   };
 }
 
@@ -338,5 +343,59 @@ describe('BoardStore', () => {
 
     expect(column('pending').items.map((item) => item.id)).toEqual(['a']);
     expect(column('pending')).toMatchObject({ error: false, loading: false, hasMore: false });
+  });
+
+  it('inserts a matching created task at the top of Pending even when sorted descending', () => {
+    connect(filters({ title: 'boleto', description: 'luz', order: 'desc' }));
+    settle();
+    lastCall('pending').response.next({
+      items: [task('older', 'pending', { title: 'Boleto da luz', description: 'Conta de luz' })],
+      totalCount: 4,
+      pageNumber: 1,
+    });
+
+    store.addCreatedTask(
+      task('newer', 'pending', {
+        title: 'BOLETO atrasado',
+        description: 'Luz de novembro',
+      }),
+    );
+
+    expect(column('pending').items.map((item) => item.id)).toEqual(['newer', 'older']);
+    expect(column('pending').totalCount).toBe(5);
+  });
+
+  it('leaves Pending unchanged when the created task misses a text filter', () => {
+    connect(filters({ title: 'boleto', description: 'luz' }));
+    settle();
+    lastCall('pending').response.next({
+      items: [task('older', 'pending', { title: 'Boleto da luz', description: 'Conta de luz' })],
+      totalCount: 1,
+      pageNumber: 1,
+    });
+
+    store.addCreatedTask(
+      task('other-title', 'pending', { title: 'Aluguel', description: 'Conta de luz' }),
+    );
+    store.addCreatedTask(
+      task('other-description', 'pending', { title: 'Boleto', description: 'Água' }),
+    );
+
+    expect(column('pending').items.map((item) => item.id)).toEqual(['older']);
+    expect(column('pending').totalCount).toBe(1);
+  });
+
+  it('does not insert a created task while Pending is hidden', () => {
+    const current = connect(filters({ statuses: ['inProgress', 'completed'] }));
+    settle();
+    const callsBefore = api.calls.length;
+
+    store.addCreatedTask(task('created', 'pending', { title: 'Nova' }));
+
+    current.set(DEFAULT_BOARD_FILTERS);
+    TestBed.tick();
+
+    expect(api.calls).toHaveLength(callsBefore);
+    expect(column('pending')).toMatchObject({ items: [], totalCount: 0 });
   });
 });

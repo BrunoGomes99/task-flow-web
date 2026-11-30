@@ -1,0 +1,5 @@
+<app-dialog [title]="title">
+  @if (creating) {
+    <app-task-form [saving]="saving()" [fieldErrors]="fieldErrors()" (save)="create($event)" />
+  }
+</app-dialog>

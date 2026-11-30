@@ -1,3 +1,15 @@
+<div class="flex shrink-0 justify-end px-4 pt-4 md:px-6">
+  <a
+    routerLink="new"
+    queryParamsHandling="preserve"
+    aria-label="Nova Tarefa"
+    class="inline-flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+  >
+    <svg lucidePlus class="size-4" aria-hidden="true" />
+    <span class="hidden sm:inline">Nova Tarefa</span>
+  </a>
+</div>
+
 <app-filters-bar [filters]="filters()" (filtersChange)="onFiltersChange($event)" />
 
 <div
@@ -19,3 +31,5 @@
     />
   }
 </div>
+
+<router-outlet />
