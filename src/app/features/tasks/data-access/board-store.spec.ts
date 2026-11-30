@@ -2,23 +2,47 @@ import { type WritableSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type Observable, Subject } from 'rxjs';
 
+import { ApiError } from '@core/api/api-error';
+import { API_ERROR_CODES } from '@core/api/error-codes';
+import { ToastStore } from '@core/notifications/toast-store';
+import { SummaryStore } from '@core/task-summary/summary-store';
+
 import { DEFAULT_BOARD_FILTERS, type BoardFilters } from '../models/board-filters';
-import type { Task, TaskStatus } from '../models/task';
+import { TASK_STATUSES, type Task, type TaskStatus } from '../models/task';
 import { tasksRoutes } from '../tasks.routes';
 import { BoardStore } from './board-store';
-import { TasksApi, type TaskListQuery, type TaskPage } from './tasks-api';
+import { TasksApi, type TaskListQuery, type TaskPage, type TaskRequestOptions } from './tasks-api';
 
 interface PendingList {
   readonly query: TaskListQuery;
   readonly response: Subject<TaskPage>;
 }
 
+interface PendingStatus {
+  readonly id: string;
+  readonly status: TaskStatus;
+  readonly skipErrorToast: boolean;
+  readonly response: Subject<void>;
+}
+
 class FakeTasksApi {
   readonly calls: PendingList[] = [];
+  readonly statusUpdates: PendingStatus[] = [];
 
   list(query: TaskListQuery): Observable<TaskPage> {
     const response = new Subject<TaskPage>();
     this.calls.push({ query, response });
+    return response.asObservable();
+  }
+
+  updateStatus(id: string, status: TaskStatus, options?: TaskRequestOptions): Observable<void> {
+    const response = new Subject<void>();
+    this.statusUpdates.push({
+      id,
+      status,
+      skipErrorToast: options?.skipErrorToast === true,
+      response,
+    });
     return response.asObservable();
   }
 }
@@ -47,12 +71,18 @@ function task(
 describe('BoardStore', () => {
   let api: FakeTasksApi;
   let store: BoardStore;
+  let summaryRefresh: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.useFakeTimers();
     api = new FakeTasksApi();
+    summaryRefresh = vi.fn();
     TestBed.configureTestingModule({
-      providers: [BoardStore, { provide: TasksApi, useValue: api }],
+      providers: [
+        BoardStore,
+        { provide: TasksApi, useValue: api },
+        { provide: SummaryStore, useValue: { refresh: summaryRefresh } },
+      ],
     });
     store = TestBed.inject(BoardStore);
   });
@@ -473,4 +503,280 @@ describe('BoardStore', () => {
     expect(column('pending').items.map((item) => item.id)).toEqual(['a']);
     expect(column('pending').totalCount).toBe(1);
   });
+
+  function loadColumns(
+    pages: Partial<
+      Record<TaskStatus, { readonly items: readonly Task[]; readonly totalCount: number }>
+    >,
+  ): void {
+    connect();
+    settle();
+    for (const status of TASK_STATUSES) {
+      const page = pages[status];
+      lastCall(status).response.next({
+        items: page?.items ?? [],
+        totalCount: page?.totalCount ?? 0,
+        pageNumber: 1,
+      });
+    }
+  }
+
+  function expectToast(kind: 'success' | 'error', message: string): void {
+    expect(TestBed.inject(ToastStore).toasts()).toEqual([
+      expect.objectContaining({ kind, message }),
+    ]);
+  }
+
+  describe('moveTask', () => {
+    function loadedBoard(): void {
+      loadColumns({
+        pending: {
+          items: [task('a', 'pending'), task('b', 'pending'), task('c', 'pending')],
+          totalCount: 5,
+        },
+        inProgress: {
+          items: [task('x', 'inProgress'), task('y', 'inProgress')],
+          totalCount: 2,
+        },
+      });
+    }
+
+    it('moves a card to the given index and adjusts both counters', () => {
+      loadedBoard();
+
+      store.moveTask('b', 'inProgress', 1);
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a', 'c']);
+      expect(column('pending').totalCount).toBe(4);
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['x', 'b', 'y']);
+      expect(column('inProgress').items[1]).toMatchObject({ id: 'b', status: 'inProgress' });
+      expect(column('inProgress').totalCount).toBe(3);
+      expect(column('completed').items).toEqual([]);
+      expect(store.pendingTaskIds().has('b')).toBe(true);
+      expect(statusCalls()).toEqual([{ id: 'b', status: 'inProgress', skipErrorToast: true }]);
+      expect(summaryRefresh).not.toHaveBeenCalled();
+    });
+
+    it('places the card at the top of the target column when no index is given', () => {
+      loadedBoard();
+
+      store.moveTask('b', 'inProgress');
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a', 'c']);
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['b', 'x', 'y']);
+      expect(column('inProgress').items[0]).toMatchObject({ status: 'inProgress' });
+      expect(column('pending').totalCount).toBe(4);
+      expect(column('inProgress').totalCount).toBe(3);
+    });
+
+    it('refreshes the summary when the move succeeds and keeps the card where it was placed', () => {
+      loadedBoard();
+      store.moveTask('b', 'inProgress', 1);
+
+      succeed(api.statusUpdates[0]);
+
+      expect(summaryRefresh).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
+      expect(store.pendingTaskIds().has('b')).toBe(false);
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['x', 'b', 'y']);
+      expect(column('pending').totalCount).toBe(4);
+      expect(column('inProgress').totalCount).toBe(3);
+    });
+
+    it('toasts when the move to Completed succeeds', () => {
+      loadedBoard();
+      store.moveTask('b', 'completed');
+
+      succeed(api.statusUpdates[0]);
+
+      expect(summaryRefresh).toHaveBeenCalledTimes(1);
+      expectToast('success', 'Tarefa concluída.');
+      expect(column('completed').items.map((item) => item.id)).toEqual(['b']);
+      expect(store.pendingTaskIds().has('b')).toBe(false);
+    });
+
+    it('removes the card when the target column is hidden and leaves that column unloaded', () => {
+      const current = connect();
+      settle();
+      lastCall('pending').response.next({
+        items: [task('a', 'pending'), task('b', 'pending')],
+        totalCount: 2,
+        pageNumber: 1,
+      });
+      lastCall('inProgress').response.next({
+        items: [task('x', 'inProgress')],
+        totalCount: 1,
+        pageNumber: 1,
+      });
+      lastCall('completed').response.next({
+        items: [task('done', 'completed')],
+        totalCount: 4,
+        pageNumber: 1,
+      });
+
+      current.set(filters({ statuses: ['pending', 'inProgress'] }));
+      settle();
+      lastCall('pending').response.next({
+        items: [task('a', 'pending'), task('b', 'pending')],
+        totalCount: 2,
+        pageNumber: 1,
+      });
+      lastCall('inProgress').response.next({
+        items: [task('x', 'inProgress')],
+        totalCount: 1,
+        pageNumber: 1,
+      });
+      const lists = api.calls.length;
+
+      store.moveTask('b', 'completed');
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a']);
+      expect(column('pending').totalCount).toBe(1);
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['x']);
+      expect(column('inProgress').totalCount).toBe(1);
+      expect(store.columns().map((item) => item.status)).toEqual(['pending', 'inProgress']);
+      expect(api.calls).toHaveLength(lists);
+      expect(statusCalls()).toEqual([{ id: 'b', status: 'completed', skipErrorToast: true }]);
+
+      succeed(api.statusUpdates[0]);
+
+      expect(summaryRefresh).toHaveBeenCalledTimes(1);
+      expectToast('success', 'Tarefa concluída.');
+      expect(store.pendingTaskIds().has('b')).toBe(false);
+
+      current.set(DEFAULT_BOARD_FILTERS);
+      settle();
+
+      expect(column('completed')).toMatchObject({ loading: true, items: [], totalCount: 0 });
+    });
+
+    it('restores the original index and both counters when the transition is rejected', () => {
+      loadedBoard();
+      store.moveTask('b', 'inProgress', 1);
+
+      fail(api.statusUpdates[0], apiError(409, API_ERROR_CODES.taskStatusTransitionInvalid));
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+      expect(column('pending').items[1]).toMatchObject({ status: 'pending' });
+      expect(column('pending').totalCount).toBe(5);
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['x', 'y']);
+      expect(column('inProgress').totalCount).toBe(2);
+      expectToast('error', 'Esta mudança de status não é permitida.');
+      expect(summaryRefresh).not.toHaveBeenCalled();
+      expect(store.pendingTaskIds().has('b')).toBe(false);
+    });
+
+    it('removes the card when the task no longer exists', () => {
+      loadedBoard();
+      store.moveTask('b', 'inProgress', 0);
+
+      fail(api.statusUpdates[0], apiError(404, API_ERROR_CODES.taskNotFound));
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a', 'c']);
+      expect(column('pending').totalCount).toBe(4);
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['x', 'y']);
+      expect(column('inProgress').totalCount).toBe(2);
+      expectToast('error', 'Tarefa não encontrada.');
+      expect(summaryRefresh).not.toHaveBeenCalled();
+      expect(store.pendingTaskIds().has('b')).toBe(false);
+    });
+
+    it('restores the card when the move fails for any other reason', () => {
+      loadedBoard();
+      store.moveTask('c', 'completed', 0);
+
+      fail(api.statusUpdates[0], apiError(500, API_ERROR_CODES.serverUnexpectedError));
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a', 'b', 'c']);
+      expect(column('pending').totalCount).toBe(5);
+      expect(column('completed').items).toEqual([]);
+      expect(column('completed').totalCount).toBe(0);
+      expectToast('error', 'Não foi possível mover a tarefa. Tente novamente.');
+      expect(summaryRefresh).not.toHaveBeenCalled();
+      expect(store.pendingTaskIds().has('c')).toBe(false);
+    });
+
+    it('does not undo another card whose move already succeeded', () => {
+      loadColumns({
+        pending: { items: [task('a', 'pending'), task('b', 'pending')], totalCount: 2 },
+        inProgress: { items: [task('c', 'inProgress')], totalCount: 1 },
+      });
+
+      store.moveTask('a', 'inProgress', 0);
+      store.moveTask('c', 'completed');
+      const moveA = api.statusUpdates[0];
+      const moveC = api.statusUpdates[1];
+
+      succeed(moveC);
+      fail(moveA, apiError(500, API_ERROR_CODES.serverUnexpectedError));
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a', 'b']);
+      expect(column('pending').totalCount).toBe(2);
+      expect(column('inProgress').items).toEqual([]);
+      expect(column('inProgress').totalCount).toBe(0);
+      expect(column('completed').items.map((item) => item.id)).toEqual(['c']);
+      expect(column('completed').items[0]).toMatchObject({ status: 'completed' });
+      expect(column('completed').totalCount).toBe(1);
+      expect(summaryRefresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends no request when the transition is forbidden', () => {
+      loadColumns({
+        pending: { items: [task('a', 'pending')], totalCount: 1 },
+        completed: { items: [task('done', 'completed')], totalCount: 1 },
+      });
+
+      store.moveTask('done', 'pending');
+      store.moveTask('a', 'pending');
+      store.moveTask('missing', 'inProgress');
+
+      expect(api.statusUpdates).toEqual([]);
+      expect(column('pending').items.map((item) => item.id)).toEqual(['a']);
+      expect(column('completed').items.map((item) => item.id)).toEqual(['done']);
+      expect(store.pendingTaskIds().size).toBe(0);
+      expect(summaryRefresh).not.toHaveBeenCalled();
+    });
+
+    it('ignores a second move of a card while its request is in flight', () => {
+      loadedBoard();
+
+      store.moveTask('b', 'inProgress', 1);
+      store.moveTask('b', 'completed');
+
+      expect(statusCalls()).toEqual([{ id: 'b', status: 'inProgress', skipErrorToast: true }]);
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['x', 'b', 'y']);
+      expect(column('completed').items).toEqual([]);
+      expect(column('pending').totalCount).toBe(4);
+      expect(column('inProgress').totalCount).toBe(3);
+    });
+  });
+
+  function statusCalls(): { id: string; status: TaskStatus; skipErrorToast: boolean }[] {
+    return api.statusUpdates.map((call) => ({
+      id: call.id,
+      status: call.status,
+      skipErrorToast: call.skipErrorToast,
+    }));
+  }
 });
+
+function succeed(update: PendingStatus | undefined): void {
+  if (update === undefined) {
+    throw new Error('Missing status request.');
+  }
+
+  update.response.next();
+  update.response.complete();
+}
+
+function fail(update: PendingStatus | undefined, error: ApiError): void {
+  if (update === undefined) {
+    throw new Error('Missing status request.');
+  }
+
+  update.response.error(error);
+}
+
+function apiError(status: number, code: string): ApiError {
+  return new ApiError({ status, code, message: '' });
+}
