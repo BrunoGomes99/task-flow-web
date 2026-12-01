@@ -110,7 +110,7 @@ Each store is an injectable service with private writable signals, public read-o
 | `SessionStore` | root | Token, expiry, profile, logout timer |
 | `ThemeStore` | root | Current theme, persistence |
 | `ToastStore` | root | Visible toasts |
-| `BoardStore` | board route | Per-column items, page, total, loading, `hasMore` |
+| `BoardStore` | board route | Per-column items, page, total, loading, `hasMore`, pending moves |
 | `SummaryStore` | root (`core/task-summary/`) | Count per status (unfiltered) |
 
 `SummaryStore` lives in `core`, not in the tasks feature: the sidebar (`core/layout/`) reads it and the board refreshes it, and `core` must not import `features`. The shell calls `load()` when it is created, so a new visit never shows the previous user's counts. `refresh()` reloads without clearing the current numbers.
@@ -142,16 +142,22 @@ sequenceDiagram
   participant A as TasksApi
   U->>B: drop card on another column
   B->>S: moveTask(id, target, index)
-  S->>S: snapshot, move card, adjust counters
+  S->>S: remember this card, move it, adjust counters
+  S->>S: add id to pendingTaskIds
   S->>A: PATCH /api/tasks/{id}/status
   alt success
     A-->>S: 204
-    S->>S: refresh summary, success toast if completed
+    S->>S: clear pending, refresh summary, success toast if completed
   else failure
     A-->>S: ApiError
-    S->>S: restore snapshot, error toast
+    S->>S: restore that card only, or remove it on 404
+    S->>S: clear pending, error toast
   end
 ```
+
+Rollback restores only the moved card: its original column, original index and the counters of the columns involved. Restoring a snapshot of the whole board would also undo another card whose move succeeded in the meantime. While the id is in `pendingTaskIds`, that card's actions and drag are disabled, so a card has only one move in flight. `PATCH` is sent with `SKIP_ERROR_TOAST`. A move that `canMove` forbids never calls the API. Success refreshes the summary and toasts "Tarefa concluída." when the target is Completed. A `409` with `task.status_transition_invalid` toasts "Esta mudança de status não é permitida." A `404` removes the card and toasts "Tarefa não encontrada." Any other failure toasts "Não foi possível mover a tarefa. Tente novamente."
+
+Moving a card changes the server-side offsets of the columns involved. The next page of one of those columns may skip or repeat a task until the next reload or filter change. Repeats are removed by the de-duplication already applied when a page is appended. Skips stay until that reload. When the target status is hidden by the filter, the card leaves its column and the hidden column is left untouched; it reloads when shown again.
 
 Moving to Completed opens a confirm dialog before `moveTask` runs ([ADR 0008](adr/0008-optimistic-moves-and-card-placement.md)).
 
@@ -224,6 +230,7 @@ See [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md) for the E2E strategy. Th
 
 ## Document History
 
+- **2026-12-01:** Status moves roll back per task. `pendingTaskIds` blocks a second move of the same card. Pagination can skip or repeat a task until the next reload.
 - **2026-12-01:** A same-column drop reorders locally through `reorderTask`. Filter changes, including due-date order, reload the column.
 - **2026-11-24:** Phase 3 shell. The status records the shell, toasts and summary. The shell calls `SummaryStore.load()` on creation.
 - **2026-11-23:** Phase 2 authentication. Section 5 records the authenticated-only `401` logout and the navigation-state notices. Dark secondary text uses `#e2c2c6` (section 7).

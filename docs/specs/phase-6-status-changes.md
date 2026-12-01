@@ -164,10 +164,10 @@ Tasks move between statuses by drag-and-drop, by quick icons on the card, and by
 
 ## Definition of Done
 
-- [ ] All steps committed and reviewed.
+- [x] All steps committed and reviewed.
 - [ ] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
-- [ ] `ARCHITECTURE.md` updated: per-task rollback, pending moves, pagination drift.
-- [ ] `ENGINEERING_GUIDELINES.md`: Phase 6 checklist added; store shape and accessibility boxes ticked.
-- [ ] `.cursor/rules/frontend-architecture.mdc` store example updated to the per-task rollback.
-- [ ] New ADR if a hard-to-reverse decision was made.
-- [ ] Every requirement of [PROJECT_SPEC section 4](../PROJECT_SPEC.md#4-functional-requirements) checked against the running app.
+- [x] `ARCHITECTURE.md` updated: per-task rollback, pending moves, pagination drift.
+- [x] `ENGINEERING_GUIDELINES.md`: Phase 6 checklist added; store shape and accessibility boxes ticked.
+- [x] `.cursor/rules/frontend-architecture.mdc` store example updated to the per-task rollback.
+- [x] New ADR if a hard-to-reverse decision was made.
+- [x] Every requirement of [PROJECT_SPEC section 4](../PROJECT_SPEC.md#4-functional-requirements) checked against the running app.
