@@ -181,6 +181,14 @@ export class BoardStore {
     });
   }
 
+  reorderTask(taskId: string, index: number): void {
+    if (this.pendingIds().has(taskId)) {
+      return;
+    }
+
+    this.state.update((current) => reorderCard(current, taskId, index));
+  }
+
   moveTask(taskId: string, target: TaskStatus, index?: number): void {
     if (this.pendingIds().has(taskId)) {
       return;
@@ -420,6 +428,32 @@ function findTask(state: Record<TaskStatus, ColumnState>, id: string): TaskOrigi
   }
 
   return undefined;
+}
+
+function reorderCard(
+  state: Record<TaskStatus, ColumnState>,
+  taskId: string,
+  index: number,
+): Record<TaskStatus, ColumnState> {
+  const origin = findTask(state, taskId);
+  if (origin === undefined) {
+    return state;
+  }
+
+  const column = state[origin.column];
+  const at = Math.min(Math.max(index, 0), column.items.length - 1);
+  if (at === origin.index) {
+    return state;
+  }
+
+  const items = column.items.slice();
+  const [task] = items.splice(origin.index, 1);
+  if (task === undefined) {
+    return state;
+  }
+
+  items.splice(at, 0, task);
+  return withColumn(state, origin.column, { ...column, items });
 }
 
 function moveCard(

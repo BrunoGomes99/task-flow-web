@@ -527,6 +527,86 @@ describe('BoardStore', () => {
     ]);
   }
 
+  describe('reorderTask', () => {
+    function loadedPending(): void {
+      loadColumns({
+        pending: {
+          items: [task('a', 'pending'), task('b', 'pending'), task('c', 'pending')],
+          totalCount: 5,
+        },
+      });
+    }
+
+    it('moves the card inside its column and does not call the API', () => {
+      loadedPending();
+
+      store.reorderTask('a', 2);
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['b', 'c', 'a']);
+      expect(column('pending').totalCount).toBe(5);
+      expect(api.statusUpdates).toHaveLength(0);
+      expect(api.calls.filter((call) => call.query.page === 1)).toHaveLength(3);
+      expect(summaryRefresh).not.toHaveBeenCalled();
+    });
+
+    it('leaves the column unchanged when the card is dropped on its current index', () => {
+      loadedPending();
+      const items = column('pending').items;
+
+      store.reorderTask('b', 1);
+
+      expect(column('pending').items).toBe(items);
+      expect(api.statusUpdates).toHaveLength(0);
+    });
+
+    it('does not reorder a card while its status move is in flight', () => {
+      loadColumns({
+        pending: {
+          items: [task('a', 'pending'), task('b', 'pending')],
+          totalCount: 2,
+        },
+        inProgress: {
+          items: [task('x', 'inProgress')],
+          totalCount: 1,
+        },
+      });
+
+      store.moveTask('b', 'inProgress', 0);
+      store.reorderTask('b', 1);
+
+      expect(column('inProgress').items.map((item) => item.id)).toEqual(['b', 'x']);
+      expect(api.statusUpdates).toHaveLength(1);
+    });
+
+    it('replaces a local reorder when the sort filter is applied', () => {
+      const current = connect();
+      settle();
+      lastCall('pending').response.next({
+        items: [task('a', 'pending'), task('b', 'pending'), task('c', 'pending')],
+        totalCount: 3,
+        pageNumber: 1,
+      });
+      lastCall('inProgress').response.next({ items: [], totalCount: 0, pageNumber: 1 });
+      lastCall('completed').response.next({ items: [], totalCount: 0, pageNumber: 1 });
+
+      store.reorderTask('a', 2);
+      expect(column('pending').items.map((item) => item.id)).toEqual(['b', 'c', 'a']);
+
+      current.set(filters({ order: 'desc' }));
+      settle();
+
+      const reloaded = lastCall('pending');
+      expect(reloaded.query.order).toBe('desc');
+      reloaded.response.next({
+        items: [task('c', 'pending'), task('b', 'pending'), task('a', 'pending')],
+        totalCount: 3,
+        pageNumber: 1,
+      });
+
+      expect(column('pending').items.map((item) => item.id)).toEqual(['c', 'b', 'a']);
+    });
+  });
+
   describe('moveTask', () => {
     function loadedBoard(): void {
       loadColumns({

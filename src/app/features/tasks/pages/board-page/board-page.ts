@@ -96,6 +96,7 @@ export class BoardPage {
 
   protected onTaskDropped(drop: TaskDrop): void {
     if (drop.from === drop.to) {
+      this.store.reorderTask(drop.task.id, drop.index);
       return;
     }
 

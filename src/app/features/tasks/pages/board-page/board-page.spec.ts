@@ -354,7 +354,7 @@ describe('BoardPage', () => {
     expect(columnCount('Em Andamento')).toBe('3');
   });
 
-  it('ignores a drop in the same column', async () => {
+  it('reorders a card inside its column without calling the API', async () => {
     const harness = await openWithColumns({
       pending: [taskWith('first', 'Primeira', 'pending'), taskWith('second', 'Segunda', 'pending')],
     });
@@ -364,7 +364,7 @@ describe('BoardPage', () => {
 
     expect(api.statusUpdates).toHaveLength(0);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(cardTitles('Pendente')).toEqual(['Primeira', 'Segunda']);
+    expect(cardTitles('Pendente')).toEqual(['Segunda', 'Primeira']);
     expect(columnCount('Pendente')).toBe('2');
   });
 

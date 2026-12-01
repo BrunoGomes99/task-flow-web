@@ -155,6 +155,8 @@ sequenceDiagram
 
 Moving to Completed opens a confirm dialog before `moveTask` runs ([ADR 0008](adr/0008-optimistic-moves-and-card-placement.md)).
 
+A drop in the same column calls `reorderTask(id, index)`. The store moves the card inside that column's items and does not call the API or change the counter. Changing filters, including the due-date order, reloads the column and replaces that local order.
+
 ---
 
 ## 5. HTTP and Authentication
@@ -222,6 +224,7 @@ See [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md) for the E2E strategy. Th
 
 ## Document History
 
+- **2026-12-01:** A same-column drop reorders locally through `reorderTask`. Filter changes, including due-date order, reload the column.
 - **2026-11-24:** Phase 3 shell. The status records the shell, toasts and summary. The shell calls `SummaryStore.load()` on creation.
 - **2026-11-23:** Phase 2 authentication. Section 5 records the authenticated-only `401` logout and the navigation-state notices. Dark secondary text uses `#e2c2c6` (section 7).
 - **2026-11-17:** Phase 1 workspace exists. No deviation from the target architecture. CI notes are in section 8.
