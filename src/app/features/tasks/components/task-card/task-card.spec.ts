@@ -80,7 +80,9 @@ describe('TaskCard', () => {
   it('shows the lock text and a delete action on a completed card', async () => {
     await renderCard(task({ status: 'completed', description: '' }));
 
-    expect(screen.getByRole('img', { name: 'Concluída (Travada)' })).toBeInTheDocument();
+    const locked = screen.getByRole('img', { name: 'Concluída (Travada)' });
+    expect(locked).toBeInTheDocument();
+    expect(locked.closest('article')).toHaveClass('cursor-not-allowed');
     expect(screen.getByRole('button', { name: 'Excluir tarefa' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Editar tarefa' })).not.toBeInTheDocument();
     expect(

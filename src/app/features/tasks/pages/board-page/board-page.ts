@@ -1,3 +1,4 @@
+import { CdkDropListGroup } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,7 +15,7 @@ import { take } from 'rxjs';
 
 import { ConfirmDialog } from '@shared/ui/confirm-dialog/confirm-dialog';
 
-import { BoardColumn } from '../../components/board-column/board-column';
+import { BoardColumn, type TaskDrop } from '../../components/board-column/board-column';
 import { FiltersBar } from '../../components/filters-bar/filters-bar';
 import { parseBoardFilters, toBoardQueryParams } from '../../data-access/board-query-params';
 import { BoardStore } from '../../data-access/board-store';
@@ -24,7 +25,7 @@ import type { Task, TaskStatus } from '../../models/task';
 
 @Component({
   selector: 'app-board-page',
-  imports: [BoardColumn, FiltersBar, LucidePlus, RouterLink, RouterOutlet],
+  imports: [BoardColumn, CdkDropListGroup, FiltersBar, LucidePlus, RouterLink, RouterOutlet],
   templateUrl: './board-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -90,15 +91,27 @@ export class BoardPage {
   }
 
   protected requestMove(request: { readonly task: Task; readonly target: TaskStatus }): void {
-    if (request.target !== 'completed') {
-      this.store.moveTask(request.task.id, request.target);
+    this.commitMove(request.task, request.target);
+  }
+
+  protected onTaskDropped(drop: TaskDrop): void {
+    if (drop.from === drop.to) {
+      return;
+    }
+
+    this.commitMove(drop.task, drop.to, drop.index);
+  }
+
+  private commitMove(task: Task, target: TaskStatus, index?: number): void {
+    if (target !== 'completed') {
+      this.store.moveTask(task.id, target, index);
       return;
     }
 
     this.confirm
       .open({
         title: 'Concluir tarefa',
-        message: `Concluir "${request.task.title}"? Tarefas concluídas ficam travadas e não podem mais ser editadas nem movidas.`,
+        message: `Concluir "${task.title}"? Tarefas concluídas ficam travadas e não podem mais ser editadas nem movidas.`,
         confirmLabel: 'Concluir',
         cancelLabel: 'Cancelar',
         tone: 'default',
@@ -106,7 +119,7 @@ export class BoardPage {
       .pipe(take(1), takeUntilDestroyed(this.destroyRef))
       .subscribe((confirmed) => {
         if (confirmed) {
-          this.store.moveTask(request.task.id, request.target);
+          this.store.moveTask(task.id, target, index);
         }
       });
   }
