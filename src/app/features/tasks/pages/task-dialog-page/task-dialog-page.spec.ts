@@ -56,12 +56,19 @@ interface PendingDelete {
   readonly response: Subject<void>;
 }
 
+interface PendingStatus {
+  readonly id: string;
+  readonly status: Task['status'];
+  readonly response: Subject<void>;
+}
+
 class FakeTasksApi {
   readonly lists: PendingList[] = [];
   readonly creates: PendingCreate[] = [];
   readonly reads: PendingRead[] = [];
   readonly updates: PendingUpdate[] = [];
   readonly deletes: PendingDelete[] = [];
+  readonly statusUpdates: PendingStatus[] = [];
 
   list(query: TaskListQuery): Observable<TaskPage> {
     const response = new Subject<TaskPage>();
@@ -95,6 +102,12 @@ class FakeTasksApi {
   delete(id: string): Observable<void> {
     const response = new Subject<void>();
     this.deletes.push({ id, response });
+    return response.asObservable();
+  }
+
+  updateStatus(id: string, status: Task['status']): Observable<void> {
+    const response = new Subject<void>();
+    this.statusUpdates.push({ id, status, response });
     return response.asObservable();
   }
 }
@@ -172,6 +185,7 @@ describe('TaskDialogPage', () => {
 
     const tomorrow = day(1);
     const dialog = screen.getByRole('dialog', { name: 'Nova Tarefa' });
+    expect(within(dialog).queryByRole('button', { name: 'Mover para...' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Pendente', hidden: true })).toBeInTheDocument();
     expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
 
@@ -389,6 +403,7 @@ describe('TaskDialogPage', () => {
     expect(within(dialog).getByLabelText('Data de vencimento')).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Remover data' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    expect(within(dialog).queryByRole('button', { name: 'Mover para...' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Excluir' })).toBeEnabled();
     expect(api.updates).toHaveLength(0);
   });
@@ -565,6 +580,176 @@ describe('TaskDialogPage', () => {
     expect(summaryRefresh).not.toHaveBeenCalled();
     expect(toastMessages()).toEqual(['Tarefa não encontrada.']);
   });
+
+  it('lists the allowed targets for a pending task and moves it to the top of the target column', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(
+      task('antiga', { title: 'Antiga', description: 'Conta' }),
+      [task('antiga', { title: 'Antiga', description: 'Conta' })],
+      [task('outra', { title: 'Outra', status: 'inProgress' })],
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    const move = within(dialog).getByRole('button', { name: 'Mover para...' });
+    expect(move).toHaveAttribute('aria-haspopup', 'menu');
+    expect(move).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByText('Salve as alterações antes de mover a tarefa.'),
+    ).not.toBeInTheDocument();
+
+    await user.click(move);
+    await settle(harness);
+
+    const menu = screen.getByRole('menu');
+    expect(menuItemLabels(menu)).toEqual(['Em Andamento', 'Concluída']);
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Em Andamento' }));
+    await vi.waitFor(() => {
+      expect(pathOf(routerUrl())).toBe('/tasks');
+    });
+    await settle(harness);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates.map((call) => ({ id: call.id, status: call.status }))).toEqual([
+      { id: 'antiga', status: 'inProgress' },
+    ]);
+    expect(cardTitles('Em Andamento')).toEqual(['Antiga', 'Outra']);
+    expect(
+      within(column('Pendente')).queryAllByRole('heading', { level: 3, hidden: true }),
+    ).toEqual([]);
+    expect(columnCount('Pendente')).toBe('0');
+    expect(columnCount('Em Andamento')).toBe('2');
+    expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
+  });
+
+  it('lists the allowed targets for an in-progress task', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(
+      task('andamento', { title: 'Andamento', description: 'Conta', status: 'inProgress' }),
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.click(within(dialog).getByRole('button', { name: 'Mover para...' }));
+    await settle(harness);
+
+    expect(menuItemLabels(screen.getByRole('menu'))).toEqual(['Pendente', 'Concluída']);
+  });
+
+  it('disables the move menu while the form has unsaved changes', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    const move = within(dialog).getByRole('button', { name: 'Mover para...' });
+    expect(move).toBeEnabled();
+
+    await user.type(within(dialog).getByLabelText('Título'), ' agora');
+    await settle(harness);
+
+    expect(move).toBeDisabled();
+    expect(move).toHaveAccessibleDescription('Salve as alterações antes de mover a tarefa.');
+    expect(screen.getByText('Salve as alterações antes de mover a tarefa.')).toBeInTheDocument();
+
+    await user.clear(within(dialog).getByLabelText('Título'));
+    await user.type(within(dialog).getByLabelText('Título'), 'Antiga');
+    await settle(harness);
+
+    expect(move).toBeEnabled();
+    expect(
+      screen.queryByText('Salve as alterações antes de mover a tarefa.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('asks before completing a task from the menu and closes the dialog when confirmed', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }), [
+      task('antiga', { title: 'Antiga', description: 'Conta' }),
+    ]);
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.click(within(dialog).getByRole('button', { name: 'Mover para...' }));
+    await settle(harness);
+    await user.click(screen.getByRole('menuitem', { name: 'Concluída' }));
+    await settle(harness);
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Concluir tarefa' });
+    expect(confirm).toHaveAccessibleDescription(
+      'Concluir "Antiga"? Tarefas concluídas ficam travadas e não podem mais ser editadas nem movidas.',
+    );
+    expect(api.statusUpdates).toHaveLength(0);
+    expect(screen.getByRole('dialog', { name: 'Tarefa' })).toBeInTheDocument();
+
+    await user.click(within(confirm).getByRole('button', { name: 'Concluir' }));
+    await vi.waitFor(() => {
+      expect(pathOf(routerUrl())).toBe('/tasks');
+    });
+    await settle(harness);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates.map((call) => ({ id: call.id, status: call.status }))).toEqual([
+      { id: 'antiga', status: 'completed' },
+    ]);
+    expect(cardTitles('Concluída')).toEqual(['Antiga']);
+    expect(columnCount('Pendente')).toBe('0');
+    expect(columnCount('Concluída')).toBe('1');
+    expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
+  });
+
+  it('keeps the dialog open when completion from the menu is cancelled', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }), [
+      task('antiga', { title: 'Antiga', description: 'Conta' }),
+    ]);
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    await user.click(within(dialog).getByRole('button', { name: 'Mover para...' }));
+    await settle(harness);
+    await user.click(screen.getByRole('menuitem', { name: 'Concluída' }));
+    await settle(harness);
+    await user.click(
+      within(screen.getByRole('alertdialog', { name: 'Concluir tarefa' })).getByRole('button', {
+        name: 'Cancelar',
+      }),
+    );
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Tarefa' })).toBeInTheDocument();
+    expect(pathOf(routerUrl())).toBe('/tasks/antiga');
+    expect(api.statusUpdates).toHaveLength(0);
+    expect(cardTitles('Pendente')).toEqual(['Antiga']);
+    expect(columnCount('Concluída')).toBe('0');
+  });
+
+  it('operates the move menu from the keyboard and returns focus to the trigger', async () => {
+    const harness = await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }));
+
+    const trigger = within(screen.getByRole('dialog', { name: 'Tarefa' })).getByRole('button', {
+      name: 'Mover para...',
+    });
+    trigger.focus();
+    pressKey('ArrowDown', 40);
+    await settle(harness);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('menu');
+    expect(within(menu).getByRole('menuitem', { name: 'Em Andamento' })).toHaveFocus();
+
+    pressKey('ArrowDown', 40);
+    await settle(harness);
+    expect(within(menu).getByRole('menuitem', { name: 'Concluída' })).toHaveFocus();
+
+    pressKey('Escape', 27);
+    await settle(harness);
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(api.statusUpdates).toHaveLength(0);
+    expect(pathOf(routerUrl())).toBe('/tasks/antiga');
+  });
 });
 
 async function open(url: string): Promise<RouterTestingHarness> {
@@ -579,10 +764,15 @@ async function settle(harness: RouterTestingHarness): Promise<void> {
   await TestBed.inject(ApplicationRef).whenStable();
 }
 
-function flushLists(pending: readonly Task[] = []): void {
+function flushLists(
+  pending: readonly Task[] = [],
+  inProgress: readonly Task[] = [],
+  completed: readonly Task[] = [],
+): void {
   const api = TestBed.inject(TasksApi) as unknown as FakeTasksApi;
+  const itemsFor: Record<string, readonly Task[]> = { pending, inProgress, completed };
   for (const call of api.lists) {
-    const items = call.query.status === 'pending' ? pending : [];
+    const items = itemsFor[call.query.status] ?? [];
     call.response.next({
       items,
       totalCount: items.length,
@@ -614,13 +804,14 @@ function day(offset: number): string {
 async function openLoaded(
   loaded: Task,
   pending: readonly Task[] = [],
+  inProgress: readonly Task[] = [],
 ): Promise<RouterTestingHarness> {
   const harness = await open(`/tasks/${loaded.id}?order=desc`);
   await vi.waitFor(() => {
     expect(apiReads()).toContain(loaded.id);
     expect((TestBed.inject(TasksApi) as unknown as FakeTasksApi).lists).toHaveLength(3);
   });
-  flushLists(pending);
+  flushLists(pending, inProgress);
   const read = (TestBed.inject(TasksApi) as unknown as FakeTasksApi).reads.find(
     (call) => call.id === loaded.id,
   );
@@ -687,4 +878,22 @@ function toastMessages(): string[] {
   return TestBed.inject(ToastStore)
     .toasts()
     .map((toast) => toast.message);
+}
+
+function menuItemLabels(menu: HTMLElement): string[] {
+  return within(menu)
+    .getAllByRole('menuitem')
+    .map((item) => (item.textContent ?? '').trim());
+}
+
+function pressKey(key: string, keyCode: number): void {
+  const target = document.activeElement;
+  if (!(target instanceof HTMLElement)) {
+    throw new Error('expected a focused element');
+  }
+
+  // CDK menu still reads keyCode. user-event leaves it at 0 in jsdom.
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+  target.dispatchEvent(event);
 }

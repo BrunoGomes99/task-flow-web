@@ -1,4 +1,6 @@
+import { CdkDrag, CdkDropList } from '@angular/cdk/drag-drop';
 import { type ComponentRef, Component } from '@angular/core';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
@@ -90,6 +92,48 @@ describe('BoardColumn', () => {
     expect(screen.getByRole('status', { name: 'Carregando tarefas' })).toBeInTheDocument();
     expect(screen.queryByText('Nenhuma tarefa nesta coluna')).not.toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('accepts only a valid transition and disables dragging while locked or moving', async () => {
+    const free = task({ id: 'free', title: 'Livre' });
+    const moving = task({ id: 'moving', title: 'Em voo' });
+    const locked = task({ id: 'locked', status: 'completed', title: 'Travada' });
+    const view = await render(BoardColumn, {
+      providers: columnProviders,
+      inputs: {
+        status: 'pending',
+        tasks: [free, moving, locked],
+        count: 3,
+        now: NOW,
+        pendingTaskIds: new Set([moving.id]),
+      },
+    });
+
+    const dropList = view.fixture.debugElement
+      .query(By.directive(CdkDropList))
+      .injector.get(CdkDropList);
+    expect(
+      dropList.enterPredicate(
+        { data: free } as CdkDrag<Task>,
+        { data: 'inProgress' } as CdkDropList<TaskStatus>,
+      ),
+    ).toBe(true);
+    expect(
+      dropList.enterPredicate(
+        { data: locked } as CdkDrag<Task>,
+        { data: 'pending' } as CdkDropList<TaskStatus>,
+      ),
+    ).toBe(false);
+
+    const drags = view.fixture.debugElement
+      .queryAll(By.directive(CdkDrag))
+      .map((element) => element.injector.get(CdkDrag));
+    expect(drags.map((drag) => drag.disabled)).toEqual([false, true, true, true]);
+    expect(drags[0]?.dragStartDelay).toEqual({ touch: 200, mouse: 0 });
+    const tail = drags[3];
+    expect(tail?.data).toBeUndefined();
+    expect(tail?.element.nativeElement).toHaveAttribute('aria-hidden', 'true');
+    expect(tail?.element.nativeElement).toHaveClass('flex-1');
   });
 
   it('explains that completed tasks stay locked', async () => {

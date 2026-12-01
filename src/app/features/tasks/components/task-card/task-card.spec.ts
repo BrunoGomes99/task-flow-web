@@ -3,14 +3,24 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { render, screen } from '@testing-library/angular';
+import userEvent from '@testing-library/user-event';
 
-import type { Task } from '../../models/task';
+import type { Task, TaskStatus } from '../../models/task';
 import { TaskCard } from './task-card';
 
 @Component({ template: '' })
 class TaskRouteStub {}
 
 const NOW = new Date(2026, 10, 25, 15, 0, 0);
+
+function hasIcon(button: HTMLElement, attribute: string): boolean {
+  const svg = button.querySelector('svg');
+  if (svg === null) {
+    return false;
+  }
+
+  return svg.getAttributeNames().some((name) => name.toLowerCase() === attribute.toLowerCase());
+}
 
 function task(overrides: Partial<Task> = {}): Task {
   return {
@@ -25,9 +35,13 @@ function task(overrides: Partial<Task> = {}): Task {
   };
 }
 
-async function renderCard(value: Task) {
+async function renderCard(
+  value: Task,
+  options: { pending?: boolean; onMove?: (target: TaskStatus) => void } = {},
+) {
   const view = await render(TaskCard, {
-    inputs: { task: value, now: NOW },
+    inputs: { task: value, now: NOW, pending: options.pending ?? false },
+    on: options.onMove === undefined ? {} : { move: options.onMove },
     providers: [
       provideLocationMocks(),
       provideRouter([{ path: 'tasks', children: [{ path: ':id', component: TaskRouteStub }] }]),
@@ -66,9 +80,66 @@ describe('TaskCard', () => {
   it('shows the lock text and a delete action on a completed card', async () => {
     await renderCard(task({ status: 'completed', description: '' }));
 
-    expect(screen.getByRole('img', { name: 'Concluída (Travada)' })).toBeInTheDocument();
+    const locked = screen.getByRole('img', { name: 'Concluída (Travada)' });
+    expect(locked).toBeInTheDocument();
+    expect(locked.closest('article')).toHaveClass('cursor-not-allowed');
     expect(screen.getByRole('button', { name: 'Excluir tarefa' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Editar tarefa' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Mover para Em Andamento' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mover para Pendente' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Concluir tarefa' })).not.toBeInTheDocument();
+  });
+
+  it('offers move to In Progress and complete on a pending card', async () => {
+    const user = userEvent.setup();
+    const move = vi.fn();
+    await renderCard(task(), { onMove: move });
+
+    const forward = screen.getByRole('button', { name: 'Mover para Em Andamento' });
+    const complete = screen.getByRole('button', { name: 'Concluir tarefa' });
+    expect(hasIcon(forward, 'lucideArrowRight')).toBe(true);
+    expect(hasIcon(complete, 'lucideCircleCheck')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Mover para Pendente' })).not.toBeInTheDocument();
+
+    forward.focus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Mover para Em Andamento');
+    expect(forward).toHaveAccessibleDescription('Mover para Em Andamento');
+
+    await user.keyboard('{Enter}');
+    expect(move).toHaveBeenCalledExactlyOnceWith('inProgress');
+  });
+
+  it('offers move to Pending and complete on an in-progress card', async () => {
+    const user = userEvent.setup();
+    const move = vi.fn();
+    await renderCard(task({ status: 'inProgress' }), { onMove: move });
+
+    const back = screen.getByRole('button', { name: 'Mover para Pendente' });
+    const complete = screen.getByRole('button', { name: 'Concluir tarefa' });
+    expect(hasIcon(back, 'lucideArrowLeft')).toBe(true);
+    expect(hasIcon(complete, 'lucideCircleCheck')).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: 'Mover para Em Andamento' }),
+    ).not.toBeInTheDocument();
+
+    back.focus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Mover para Pendente');
+
+    await user.keyboard(' ');
+    expect(move).toHaveBeenCalledExactlyOnceWith('pending');
+  });
+
+  it('disables move, edit and delete while a move is in flight', async () => {
+    await renderCard(task(), { pending: true });
+
+    expect(screen.getByRole('button', { name: 'Mover para Em Andamento' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Concluir tarefa' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Excluir tarefa' })).toBeDisabled();
+    const edit = screen.getByRole('link', { name: 'Editar tarefa' });
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
+    expect(edit).toHaveAttribute('tabindex', '-1');
   });
 
   it('links the title and the edit action to the task, keeping the board query', async () => {

@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
+  LucideArrowLeft,
+  LucideArrowRight,
   LucideCalendar,
+  LucideCircleCheck,
   LucideCircleExclamationPoint,
   LucideLock,
   LucidePencil,
@@ -9,19 +19,25 @@ import {
 } from '@lucide/angular';
 
 import { Badge, type BadgeVariant } from '../../../../shared/ui/badge/badge';
+import { Tooltip } from '../../../../shared/ui/tooltip/tooltip';
 import { formatDateBr, isOverdue } from '../../../../shared/utils/date';
-import type { Task } from '../../models/task';
+import { TASK_STATUS_LABELS, type Task, type TaskStatus } from '../../models/task';
+import { allowedTargets, isLocked } from '../../models/task-transitions';
 
 @Component({
   selector: 'app-task-card',
   imports: [
     Badge,
+    LucideArrowLeft,
+    LucideArrowRight,
     LucideCalendar,
+    LucideCircleCheck,
     LucideCircleExclamationPoint,
     LucideLock,
     LucidePencil,
     LucideTrash2,
     RouterLink,
+    Tooltip,
   ],
   templateUrl: './task-card.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,9 +48,12 @@ import type { Task } from '../../models/task';
 export class TaskCard {
   readonly task = input.required<Task>();
   readonly now = input.required<Date>();
+  readonly pending = input(false, { transform: booleanAttribute });
   readonly deleteTask = output<Task>();
+  readonly move = output<TaskStatus>();
 
-  protected readonly locked = computed(() => this.task().status === 'completed');
+  protected readonly locked = computed(() => isLocked(this.task().status));
+  protected readonly moveTargets = computed(() => allowedTargets(this.task().status));
   protected readonly taskLink = computed(() => ['/tasks', this.task().id]);
 
   protected readonly description = computed(() => {
@@ -65,7 +84,32 @@ export class TaskCard {
     return this.task().dueAt === null ? 'neutral' : 'status';
   });
 
+  protected moveLabel(target: TaskStatus): string {
+    return target === 'completed' ? 'Concluir tarefa' : `Mover para ${TASK_STATUS_LABELS[target]}`;
+  }
+
+  protected requestMove(target: TaskStatus): void {
+    if (this.pending()) {
+      return;
+    }
+
+    this.move.emit(target);
+  }
+
+  protected guardEdit(event: Event): void {
+    if (!this.pending()) {
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
   protected requestDelete(): void {
+    if (this.pending()) {
+      return;
+    }
+
     this.deleteTask.emit(this.task());
   }
 }

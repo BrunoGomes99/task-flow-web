@@ -34,16 +34,21 @@ export class BoardStore {
 
   readonly columns = computed(() => this.state().columns);
 
-  moveTask(taskId: string, target: TaskStatus, index: number): void {
-    const snapshot = this.state();
-    this.state.update((s) => applyMove(s, taskId, target, index));
+  moveTask(taskId: string, target: TaskStatus, index?: number): void {
+    const origin = findTask(this.state(), taskId);
+    if (origin === undefined || !canMove(origin.task.status, target)) {
+      return;
+    }
+
+    this.state.update((s) => moveCard(s, origin, target, index));
     this.tasksApi.updateStatus(taskId, target).subscribe({
-      error: () => this.state.set(snapshot),
+      error: () => this.state.update((s) => restoreTask(s, origin)),
     });
   }
 }
 ```
 
 - Private writable signal, public read-only `computed`, mutations only through command methods.
+- A failed move restores only that card (original column, original index, counters). The id stays in `pendingTaskIds` until the request ends.
 - RxJS only at the edges (HTTP, debounce, `switchMap`); results go into signals.
 - Board filters are read from the URL query string, never stored separately (ADR 0004).
