@@ -9,7 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   type AbstractControl,
   FormControl,
@@ -38,6 +38,7 @@ const DUE_DATE_PAST = 'A data de vencimento não pode estar no passado.';
 
 const NO_ERRORS: readonly string[] = [];
 const NO_FIELD_ERRORS: Readonly<Record<string, readonly string[]>> = {};
+const EMPTY_DRAFT: TaskDraft = { title: '', description: '', dueDate: null };
 
 type TaskField = 'title' | 'description' | 'dueDate';
 
@@ -52,6 +53,12 @@ export interface TaskFormValue {
   readonly description: string;
   readonly dueDate: string | null;
   readonly dueDateChanged: boolean;
+}
+
+interface TaskDraft {
+  readonly title: string;
+  readonly description: string;
+  readonly dueDate: string | null;
 }
 
 @Component({
@@ -69,8 +76,11 @@ export class TaskForm {
   readonly fieldErrors = input(NO_FIELD_ERRORS);
   readonly saving = input(false, { transform: booleanAttribute });
   readonly save = output<TaskFormValue>();
+  readonly unsavedChange = output<boolean>();
 
   private readonly submitted = signal(false);
+  private readonly baseline = signal<TaskDraft | null>(null);
+  private readonly draft = signal<TaskDraft>(EMPTY_DRAFT);
   private initialDueDate: string | null = null;
 
   protected readonly form = new FormGroup<TaskFormModel>({
@@ -94,8 +104,19 @@ export class TaskForm {
   protected readonly canClearDueDate = computed(
     () => !this.readOnly() && this.dueDateValue().length > 0,
   );
+  private readonly unsaved = computed(() => {
+    const baseline = this.baseline();
+    if (baseline === null) {
+      return false;
+    }
+
+    return !sameDraft(baseline, this.draft());
+  });
 
   constructor() {
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.draft.set(toDraft(this.form.getRawValue()));
+    });
     effect(() => {
       const current = this.task();
       const readOnly = this.readOnly();
@@ -117,6 +138,16 @@ export class TaskForm {
       }
 
       this.applyFieldErrors(untracked(() => this.fieldErrors()));
+      const next = toDraft(this.form.getRawValue());
+      this.baseline.set(next);
+      this.draft.set(next);
+    });
+
+    effect(() => {
+      const unsaved = this.unsaved();
+      untracked(() => {
+        this.unsavedChange.emit(unsaved);
+      });
     });
 
     // Server errors arrive after the user has typed. Applying them must not
@@ -184,6 +215,22 @@ export class TaskForm {
 
     applyServerErrors(this.form, copyFieldErrors(fieldErrors));
   }
+}
+
+function toDraft(value: { title: string; description: string; dueDate: string }): TaskDraft {
+  return {
+    title: value.title.trim(),
+    description: value.description,
+    dueDate: value.dueDate.length === 0 ? null : value.dueDate,
+  };
+}
+
+function sameDraft(left: TaskDraft, right: TaskDraft): boolean {
+  return (
+    left.title === right.title &&
+    left.description === right.description &&
+    left.dueDate === right.dueDate
+  );
 }
 
 function titleValidator(control: AbstractControl): ValidationErrors | null {

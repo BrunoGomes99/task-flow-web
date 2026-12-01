@@ -9,21 +9,24 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucideLock, LucideTrash2 } from '@lucide/angular';
-import { switchMap } from 'rxjs';
+import { switchMap, take } from 'rxjs';
 
 import { ApiError } from '@core/api/api-error';
 import { API_ERROR_CODES } from '@core/api/error-codes';
 import { ToastStore } from '@core/notifications/toast-store';
 import { SummaryStore } from '@core/task-summary/summary-store';
 import { Button } from '@shared/ui/button/button';
+import { ConfirmDialog } from '@shared/ui/confirm-dialog/confirm-dialog';
 import { DialogActions, DialogFrame } from '@shared/ui/dialog/dialog';
+import { Menu, MenuItem, MenuTrigger } from '@shared/ui/menu/menu';
 import { endOfLocalDay, parseLocalDateString } from '@shared/utils/date';
 
 import { TaskForm, type TaskFormValue } from '../../components/task-form/task-form';
 import { BoardStore } from '../../data-access/board-store';
 import { TaskDeletion } from '../../data-access/task-deletion';
 import { TasksApi } from '../../data-access/tasks-api';
-import type { Task, TaskInput } from '../../models/task';
+import { TASK_STATUS_LABELS, type Task, type TaskInput, type TaskStatus } from '../../models/task';
+import { allowedTargets } from '../../models/task-transitions';
 
 export interface TaskDialogData {
   readonly taskId: string | null;
@@ -38,9 +41,21 @@ const NETWORK_ERROR_TOAST = 'Não foi possível conectar ao servidor.';
 const UNEXPECTED_ERROR_TOAST = 'Ocorreu um erro inesperado. Tente novamente.';
 const NO_FIELD_ERRORS: Readonly<Record<string, readonly string[]>> = {};
 
+let nextMoveHintId = 0;
+
 @Component({
   selector: 'app-task-dialog',
-  imports: [Button, DialogActions, DialogFrame, LucideLock, LucideTrash2, TaskForm],
+  imports: [
+    Button,
+    DialogActions,
+    DialogFrame,
+    LucideLock,
+    LucideTrash2,
+    Menu,
+    MenuItem,
+    MenuTrigger,
+    TaskForm,
+  ],
   templateUrl: './task-dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -50,6 +65,7 @@ export class TaskDialog {
   private readonly tasksApi = inject(TasksApi);
   private readonly board = inject(BoardStore);
   private readonly deletion = inject(TaskDeletion);
+  private readonly confirm = inject(ConfirmDialog);
   private readonly summary = inject(SummaryStore);
   private readonly toasts = inject(ToastStore);
   private readonly destroyRef = inject(DestroyRef);
@@ -62,9 +78,16 @@ export class TaskDialog {
   protected readonly locked = signal(false);
   protected readonly loaded = signal<Task | null>(null);
   protected readonly fieldErrors = signal(NO_FIELD_ERRORS);
+  protected readonly unsaved = signal(false);
+  protected readonly moveHintId = `app-task-dialog-move-hint-${nextMoveHintId++}`;
+  protected readonly statusLabels = TASK_STATUS_LABELS;
   protected readonly readOnly = computed(
     () => this.locked() || this.loaded()?.status === 'completed',
   );
+  protected readonly moveTargets = computed(() => {
+    const status = this.loaded()?.status;
+    return status === undefined ? [] : allowedTargets(status);
+  });
 
   constructor() {
     const taskId = this.data.taskId;
@@ -101,6 +124,32 @@ export class TaskDialog {
           }
         },
       });
+  }
+
+  protected onUnsavedChange(unsaved: boolean): void {
+    this.unsaved.set(unsaved);
+  }
+
+  protected moveTo(target: TaskStatus): void {
+    const current = this.loaded();
+    const taskId = this.data.taskId;
+    if (current === null || taskId === null || this.readOnly() || this.unsaved()) {
+      return;
+    }
+
+    const title = current.title;
+    // The menu item closes the menu and restores focus before this handler
+    // returns. Opening the confirmation in that same turn would lose focus to
+    // the trigger, so the move waits until the menu has finished closing.
+    queueMicrotask(() => {
+      if (target === 'completed') {
+        this.confirmCompletion(taskId, title);
+        return;
+      }
+
+      this.board.moveTask(taskId, target);
+      this.dialogRef.close();
+    });
   }
 
   protected confirmDelete(): void {
@@ -143,6 +192,26 @@ export class TaskDialog {
           this.saving.set(false);
           this.handleUpdateError(taskId, error);
         },
+      });
+  }
+
+  private confirmCompletion(taskId: string, title: string): void {
+    this.confirm
+      .open({
+        title: 'Concluir tarefa',
+        message: `Concluir "${title}"? Tarefas concluídas ficam travadas e não podem mais ser editadas nem movidas.`,
+        confirmLabel: 'Concluir',
+        cancelLabel: 'Cancelar',
+        tone: 'default',
+      })
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.board.moveTask(taskId, 'completed');
+        this.dialogRef.close();
       });
   }
 
