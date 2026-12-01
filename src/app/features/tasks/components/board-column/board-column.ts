@@ -76,8 +76,14 @@ export class BoardColumn {
   );
   // A touch has to hold still before the drag starts, so the column can still scroll.
   protected readonly dragStartDelay = { touch: 200, mouse: 0 };
-  protected readonly canEnter = (drag: CdkDrag<Task>, drop: CdkDropList<TaskStatus>): boolean =>
-    canMove(drag.data.status, drop.data);
+  protected readonly canEnter = (drag: CdkDrag<Task>, drop: CdkDropList<TaskStatus>): boolean => {
+    const moving = drag.data;
+    if (typeof moving !== 'object' || moving === null || !('status' in moving)) {
+      return false;
+    }
+
+    return canMove(moving.status, drop.data);
+  };
 
   protected retryLoad(): void {
     this.retry.emit();

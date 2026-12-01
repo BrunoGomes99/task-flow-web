@@ -128,8 +128,12 @@ describe('BoardColumn', () => {
     const drags = view.fixture.debugElement
       .queryAll(By.directive(CdkDrag))
       .map((element) => element.injector.get(CdkDrag));
-    expect(drags.map((drag) => drag.disabled)).toEqual([false, true, true]);
+    expect(drags.map((drag) => drag.disabled)).toEqual([false, true, true, true]);
     expect(drags[0]?.dragStartDelay).toEqual({ touch: 200, mouse: 0 });
+    const tail = drags[3];
+    expect(tail?.data).toBeUndefined();
+    expect(tail?.element.nativeElement).toHaveAttribute('aria-hidden', 'true');
+    expect(tail?.element.nativeElement).toHaveClass('flex-1');
   });
 
   it('explains that completed tasks stay locked', async () => {
