@@ -1,3 +1,4 @@
+import { CdkDrag, CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,13 +15,31 @@ import { Button } from '../../../../shared/ui/button/button';
 import { InfiniteScroll } from '../../../../shared/ui/infinite-scroll/infinite-scroll';
 import { Tooltip } from '../../../../shared/ui/tooltip/tooltip';
 import { TASK_STATUS_LABELS, type Task, type TaskStatus } from '../../models/task';
+import { canMove, isLocked } from '../../models/task-transitions';
 import { TaskCard } from '../task-card/task-card';
+
+export interface TaskDrop {
+  readonly task: Task;
+  readonly from: TaskStatus;
+  readonly to: TaskStatus;
+  readonly index: number;
+}
 
 let nextColumnId = 0;
 
 @Component({
   selector: 'app-board-column',
-  imports: [Alert, Badge, Button, InfiniteScroll, LucideInfo, TaskCard, Tooltip],
+  imports: [
+    Alert,
+    Badge,
+    Button,
+    CdkDrag,
+    CdkDropList,
+    InfiniteScroll,
+    LucideInfo,
+    TaskCard,
+    Tooltip,
+  ],
   templateUrl: './board-column.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -37,9 +56,12 @@ export class BoardColumn {
   readonly loadingMore = input(false, { transform: booleanAttribute });
   readonly error = input(false, { transform: booleanAttribute });
   readonly hasMore = input(false, { transform: booleanAttribute });
+  readonly pendingTaskIds = input<ReadonlySet<string>>(new Set());
   readonly retry = output<void>();
   readonly loadMore = output<void>();
   readonly deleteTask = output<Task>();
+  readonly moveTask = output<{ readonly task: Task; readonly target: TaskStatus }>();
+  readonly taskDropped = output<TaskDrop>();
 
   protected readonly headingId = `board-column-${nextColumnId++}`;
   protected readonly label = computed(() => TASK_STATUS_LABELS[this.status()]);
@@ -49,6 +71,19 @@ export class BoardColumn {
   protected readonly infiniteScrollDisabled = computed(
     () => this.loading() || this.loadingMore() || this.error() || !this.hasMore(),
   );
+  protected readonly showList = computed(
+    () => !this.loading() && !this.error() && this.tasks().length > 0,
+  );
+  // A touch has to hold still before the drag starts, so the column can still scroll.
+  protected readonly dragStartDelay = { touch: 200, mouse: 0 };
+  protected readonly canEnter = (drag: CdkDrag<Task>, drop: CdkDropList<TaskStatus>): boolean => {
+    const moving = drag.data;
+    if (typeof moving !== 'object' || moving === null || !('status' in moving)) {
+      return false;
+    }
+
+    return canMove(moving.status, drop.data);
+  };
 
   protected retryLoad(): void {
     this.retry.emit();
@@ -60,5 +95,22 @@ export class BoardColumn {
 
   protected requestDelete(task: Task): void {
     this.deleteTask.emit(task);
+  }
+
+  protected requestMove(task: Task, target: TaskStatus): void {
+    this.moveTask.emit({ task, target });
+  }
+
+  protected isDragDisabled(task: Task): boolean {
+    return isLocked(task.status) || this.pendingTaskIds().has(task.id);
+  }
+
+  protected onDropped(event: CdkDragDrop<TaskStatus, TaskStatus, Task>): void {
+    this.taskDropped.emit({
+      task: event.item.data,
+      from: event.previousContainer.data,
+      to: event.container.data,
+      index: event.currentIndex,
+    });
   }
 }

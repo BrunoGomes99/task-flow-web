@@ -40,19 +40,49 @@
           Tentar novamente
         </app-button>
       </div>
-    } @else if (tasks().length === 0) {
-      <div
-        class="flex h-40 items-center justify-center rounded-xl border border-dashed border-border p-4 text-center"
-      >
-        <p class="text-xs font-medium text-secondary-text">Nenhuma tarefa nesta coluna</p>
-      </div>
     } @else {
-      <div class="flex flex-col gap-3" role="list">
-        @for (task of tasks(); track task.id) {
-          <div role="listitem">
-            <app-task-card [task]="task" [now]="now()" (deleteTask)="requestDelete(task)" />
+      <div
+        class="flex min-h-0 flex-1 flex-col gap-3"
+        cdkDropList
+        [attr.role]="showList() ? 'list' : null"
+        [cdkDropListData]="status()"
+        [cdkDropListEnterPredicate]="canEnter"
+        (cdkDropListDropped)="onDropped($event)"
+      >
+        @if (tasks().length === 0) {
+          <div
+            class="flex h-40 items-center justify-center rounded-xl border border-dashed border-border p-4 text-center"
+          >
+            <p class="text-xs font-medium text-secondary-text">Nenhuma tarefa nesta coluna</p>
           </div>
+        } @else {
+          @for (task of tasks(); track task.id) {
+            <app-task-card
+              cdkDrag
+              role="listitem"
+              [task]="task"
+              [now]="now()"
+              [pending]="pendingTaskIds().has(task.id)"
+              [cdkDragData]="task"
+              [cdkDragDisabled]="isDragDisabled(task)"
+              [cdkDragStartDelay]="dragStartDelay"
+              (deleteTask)="requestDelete(task)"
+              (move)="requestMove(task, $event)"
+            />
+          }
         }
+        <!--
+          CDK opens a slot only while the pointer is over another drag item.
+          This one fills the space under the last card so a drop there lands
+          after it. It is not a task, and it cannot be dragged.
+        -->
+        <div
+          class="min-h-16 flex-1"
+          cdkDrag
+          cdkDragDisabled
+          aria-hidden="true"
+          role="presentation"
+        ></div>
       </div>
     }
 

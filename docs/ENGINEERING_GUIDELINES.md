@@ -39,10 +39,10 @@ Implementation standards for the TaskFlow Angular SPA. Use the checkboxes to tra
 
 ### Store shape (signal-based services)
 
-- [ ] State is a private `signal`; reads are public `computed` or `asReadonly()` signals.
-- [ ] Mutations happen only through public command methods (e.g. `moveTask()`, `loadNextPage()`).
-- [ ] RxJS is used for HTTP and event streams (debounce, `switchMap` cancellation); results are written into signals.
-- [ ] Optimistic updates keep a snapshot to roll back in the same method that applied them.
+- [x] State is a private `signal`; reads are public `computed` or `asReadonly()` signals.
+- [x] Mutations happen only through public command methods (e.g. `moveTask()`, `loadNextPage()`).
+- [x] RxJS is used for HTTP and event streams (debounce, `switchMap` cancellation); results are written into signals.
+- [x] A failed optimistic move restores only that card, in the same method that applied the change.
 
 ### Angular conventions
 
@@ -87,11 +87,11 @@ Implementation standards for the TaskFlow Angular SPA. Use the checkboxes to tra
 
 ### Accessibility
 
-- [ ] Every interactive element is reachable and operable by keyboard, with visible focus.
-- [ ] Form controls have labels; errors are linked with `aria-describedby`.
-- [ ] Dialogs use CDK focus trap and restore focus on close.
-- [ ] Every drag-and-drop action has a keyboard alternative.
-- [ ] axe-core finds no violations on the main screens, in both themes.
+- [x] Every interactive element is reachable and operable by keyboard, with visible focus.
+- [x] Form controls have labels; errors are linked with `aria-describedby`.
+- [x] Dialogs use CDK focus trap and restore focus on close.
+- [x] Every drag-and-drop action has a keyboard alternative.
+- [x] axe-core finds no violations on the main screens, in both themes.
 
 ### Testing
 
@@ -155,6 +155,15 @@ Implementation standards for the TaskFlow Angular SPA. Use the checkboxes to tra
 - [x] Below `lg`, the sidebar is a drawer opened from the header. It traps focus, closes with Escape, a backdrop click and navigation, and returns focus to the menu button. Small screens show the symbol next to the title.
 - [x] E2E against the real API for the welcome toast, zero counts, theme persistence and logout. Mocked network for a large summary and a `500`. Axe on the shell (desktop, and mobile with the drawer open) and on the auth screens with the toggle, in both themes.
 
+## Phase 6 — Status changes
+
+- [x] `task-transitions.ts` is the only source for `allowedTargets`, `canMove` and `isLocked`. Completed has no targets. Pending and In Progress can reach each other and Completed.
+- [x] `BoardStore.moveTask` moves the card immediately. Rollback restores only that card: original column, original index and the counters. `pendingTaskIds` disables that card until the request ends. A forbidden move sends no request. Success refreshes the summary and toasts "Tarefa concluída." when the target is Completed. `409 task.status_transition_invalid`, `404` and any other failure each have their own toast. The `PATCH` uses `SKIP_ERROR_TOAST`.
+- [x] Quick icons: Pending moves to In Progress, In Progress moves to Pending, and both can complete. Completing asks for confirmation. A confirmed move lands at the top of the target column. Completed cards keep only delete.
+- [x] The edit dialog has a "Mover para..." menu of `allowedTargets(status)`. It is disabled while the form is dirty, absent when the task is read-only, and fully operable by keyboard. Completing uses the same confirmation. The dialog closes after the move.
+- [x] Columns are connected drop lists. The enter predicate accepts only `canMove`. A drop on another column calls `moveTask` at the dropped index. A drop on the same column calls `reorderTask` and does not call the API. A drop on Completed confirms first; cancelling leaves the card where it was. Touch waits 200 ms before the drag starts.
+- [x] E2E against the real API covers both icon directions, completion and its cancellation, desktop drag to a chosen index, and the dialog menu, including counters and the summary. Mocked network covers `409`, `500`, a delayed `PATCH` and touch drag. Axe covers the board with move icons, the open menu and the completion confirmation, in both themes.
+
 ## CI (GitHub Actions)
 
 - [x] **On PR to `dev` and to `main`:** install, lint, unit tests, build, E2E (Chromium desktop and mobile).
@@ -179,6 +188,7 @@ Add a checklist here at the end of each phase, as its definition of done require
 
 ## Document History
 
+- **2026-12-01:** Phase 6 checklist added. Store shape and accessibility boxes ticked. No new ADR: per-task rollback refines ADR 0008 and is recorded in ARCHITECTURE.md.
 - **2026-11-24:** Phase 3 checklist added. Theming boxes ticked. Red-only, dialogs and the full E2E flows stay open.
 - **2026-11-23:** Phase 2 checklist added. API integration and forms boxes ticked where the auth work made them true. Pagination and the task field validators stay open.
 - **2026-11-17:** Phase 1 and CI checkboxes ticked. CI uses the API `docker-compose.yml` as-is. Cross-browser E2E is manual only.

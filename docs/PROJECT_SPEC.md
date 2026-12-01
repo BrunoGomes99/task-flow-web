@@ -116,6 +116,7 @@ The UI language is **Brazilian Portuguese** only (no i18n).
    - A card moved by **icon or menu** (no drop position) appears at the top of the target column.
    - Column counters update immediately in all cases.
 4. Dropping on Completed asks for confirmation. Cancelling returns the card to its origin.
+5. A drop in the same column reorders that column only. It does not call the API and does not change the counter. The due-date sort applies again when the order filter changes, or on the next reload.
 
 ### 4.7 Delete
 
@@ -208,7 +209,7 @@ Each phase from 1 to 6 has an implementation spec in [specs/](specs/README.md), 
 ## 9. Out of Scope
 
 - Refresh tokens and server-side logout.
-- Reordering cards within a column (the API has no position field).
+- Saving a custom card order on the server (the API has no position field). A same-column drop lasts only until the next reload or filter change.
 - Real-time updates between tabs or devices.
 - SSR, i18n, offline support.
 - Deployment (future phase).
@@ -217,6 +218,7 @@ Each phase from 1 to 6 has an implementation spec in [specs/](specs/README.md), 
 
 ## 10. Document History
 
+- **2026-12-01:** A same-column drop reorders locally and is not saved. The order filter and a reload restore the server order.
 - **2026-11-16:** Phase 0 marked as done; phase specs linked in section 8.
 - **2026-11-13:** Added the TaskFlow logo: full logo on the auth card, wordmark in the sidebar, symbol as favicon and mobile header icon.
 - **2026-11-12:** Initial specification, consolidated from the requirements discussion, the prototype review, and the architecture decisions.

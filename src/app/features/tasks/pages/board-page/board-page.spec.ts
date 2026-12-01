@@ -1,9 +1,11 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkDropList } from '@angular/cdk/drag-drop';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, type DebugElement } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { screen, within } from '@testing-library/angular';
@@ -30,9 +32,16 @@ interface PendingDelete {
   readonly response: Subject<void>;
 }
 
+interface PendingStatus {
+  readonly id: string;
+  readonly status: TaskStatus;
+  readonly response: Subject<void>;
+}
+
 class FakeTasksApi {
   readonly calls: PendingList[] = [];
   readonly deletes: PendingDelete[] = [];
+  readonly statusUpdates: PendingStatus[] = [];
 
   list(query: TaskListQuery): Observable<TaskPage> {
     const response = new Subject<TaskPage>();
@@ -43,6 +52,12 @@ class FakeTasksApi {
   delete(id: string): Observable<void> {
     const response = new Subject<void>();
     this.deletes.push({ id, response });
+    return response.asObservable();
+  }
+
+  updateStatus(id: string, status: TaskStatus): Observable<void> {
+    const response = new Subject<void>();
+    this.statusUpdates.push({ id, status, response });
     return response.asObservable();
   }
 }
@@ -223,6 +238,190 @@ describe('BoardPage', () => {
     expect(summaryRefresh).toHaveBeenCalledTimes(1);
     expect(toastMessages()).toEqual(['Tarefa excluída com sucesso.']);
   });
+
+  it('moves a pending task to In Progress from the keyboard without asking', async () => {
+    const user = userEvent.setup();
+    const harness = await openWithPendingTask();
+
+    const move = within(column('Pendente')).getByRole('button', {
+      name: 'Mover para Em Andamento',
+    });
+    move.focus();
+    await user.keyboard('{Enter}');
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates.map((call) => ({ id: call.id, status: call.status }))).toEqual([
+      { id: 'task-pending', status: 'inProgress' },
+    ]);
+    expect(within(column('Em Andamento')).getByText('Tarefa pending')).toBeInTheDocument();
+    expect(within(column('Pendente')).queryByText('Tarefa pending')).not.toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('0');
+    expect(columnCount('Em Andamento')).toBe('1');
+    expect(
+      within(column('Em Andamento')).getByRole('button', { name: 'Mover para Pendente' }),
+    ).toBeDisabled();
+
+    api.statusUpdates[0]?.response.next();
+    api.statusUpdates[0]?.response.complete();
+    await settle(harness);
+
+    expect(
+      within(column('Em Andamento')).getByRole('button', { name: 'Mover para Pendente' }),
+    ).toBeEnabled();
+  });
+
+  it('asks before completing a task and moves it when confirmed', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openWithPendingTask();
+
+    await user.click(within(column('Pendente')).getByRole('button', { name: 'Concluir tarefa' }));
+    await settle(harness);
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Concluir tarefa' });
+    expect(confirm).toHaveAccessibleDescription(
+      'Concluir "Tarefa pending"? Tarefas concluídas ficam travadas e não podem mais ser editadas nem movidas.',
+    );
+    const confirmButton = within(confirm).getByRole('button', { name: 'Concluir' });
+    expect(confirmButton).toHaveClass('bg-accent');
+    expect(api.statusUpdates).toHaveLength(0);
+
+    await user.click(confirmButton);
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates.map((call) => ({ id: call.id, status: call.status }))).toEqual([
+      { id: 'task-pending', status: 'completed' },
+    ]);
+    expect(within(column('Concluída')).getByText('Tarefa pending')).toBeInTheDocument();
+    expect(within(column('Pendente')).queryByText('Tarefa pending')).not.toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('0');
+    expect(columnCount('Concluída')).toBe('1');
+    expect(
+      within(column('Concluída')).queryByRole('button', { name: 'Concluir tarefa' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('leaves the task in place when completion is cancelled', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openWithPendingTask();
+
+    await user.click(within(column('Pendente')).getByRole('button', { name: 'Concluir tarefa' }));
+    await settle(harness);
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Concluir tarefa' });
+    await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates).toHaveLength(0);
+    expect(within(column('Pendente')).getByText('Tarefa pending')).toBeInTheDocument();
+    expect(columnCount('Pendente')).toBe('1');
+    expect(columnCount('Concluída')).toBe('0');
+    expect(summaryRefresh).not.toHaveBeenCalled();
+    expect(toastMessages()).toEqual([]);
+  });
+
+  it('drops a card into another column at the given index and updates both counters', async () => {
+    const harness = await openWithColumns({
+      pending: [taskWith('prepare', 'Preparar quadro', 'pending')],
+      inProgress: [
+        taskWith('review', 'Revisar spec', 'inProgress'),
+        taskWith('write', 'Escrever teste', 'inProgress'),
+      ],
+    });
+
+    dropTask(
+      harness,
+      taskWith('prepare', 'Preparar quadro', 'pending'),
+      'pending',
+      'inProgress',
+      1,
+    );
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates.map((call) => ({ id: call.id, status: call.status }))).toEqual([
+      { id: 'prepare', status: 'inProgress' },
+    ]);
+    expect(cardTitles('Em Andamento')).toEqual([
+      'Revisar spec',
+      'Preparar quadro',
+      'Escrever teste',
+    ]);
+    expect(cardTitles('Pendente')).toEqual([]);
+    expect(columnCount('Pendente')).toBe('0');
+    expect(columnCount('Em Andamento')).toBe('3');
+  });
+
+  it('reorders a card inside its column without calling the API', async () => {
+    const harness = await openWithColumns({
+      pending: [taskWith('first', 'Primeira', 'pending'), taskWith('second', 'Segunda', 'pending')],
+    });
+
+    dropTask(harness, taskWith('first', 'Primeira', 'pending'), 'pending', 'pending', 1);
+    await settle(harness);
+
+    expect(api.statusUpdates).toHaveLength(0);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(cardTitles('Pendente')).toEqual(['Segunda', 'Primeira']);
+    expect(columnCount('Pendente')).toBe('2');
+  });
+
+  it('asks before a drop on Completed and keeps the card when cancelled', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openWithColumns({
+      pending: [taskWith('prepare', 'Preparar quadro', 'pending')],
+      completed: [taskWith('archive', 'Arquivar notas', 'completed')],
+    });
+
+    dropTask(harness, taskWith('prepare', 'Preparar quadro', 'pending'), 'pending', 'completed', 1);
+    await settle(harness);
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Concluir tarefa' });
+    expect(confirm).toHaveAccessibleDescription(
+      'Concluir "Preparar quadro"? Tarefas concluídas ficam travadas e não podem mais ser editadas nem movidas.',
+    );
+    expect(api.statusUpdates).toHaveLength(0);
+    expect(cardTitles('Pendente', true)).toEqual(['Preparar quadro']);
+    expect(cardTitles('Concluída', true)).toEqual(['Arquivar notas']);
+
+    await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates).toHaveLength(0);
+    expect(cardTitles('Pendente')).toEqual(['Preparar quadro']);
+    expect(cardTitles('Concluída')).toEqual(['Arquivar notas']);
+    expect(columnCount('Pendente')).toBe('1');
+    expect(columnCount('Concluída')).toBe('1');
+  });
+
+  it('places a dropped card at the chosen index when completion is confirmed', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    const harness = await openWithColumns({
+      pending: [taskWith('prepare', 'Preparar quadro', 'pending')],
+      completed: [taskWith('archive', 'Arquivar notas', 'completed')],
+    });
+
+    dropTask(harness, taskWith('prepare', 'Preparar quadro', 'pending'), 'pending', 'completed', 1);
+    await settle(harness);
+    await user.click(
+      within(screen.getByRole('alertdialog', { name: 'Concluir tarefa' })).getByRole('button', {
+        name: 'Concluir',
+      }),
+    );
+    await settle(harness);
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(api.statusUpdates.map((call) => ({ id: call.id, status: call.status }))).toEqual([
+      { id: 'prepare', status: 'completed' },
+    ]);
+    expect(cardTitles('Concluída')).toEqual(['Arquivar notas', 'Preparar quadro']);
+    expect(cardTitles('Pendente')).toEqual([]);
+    expect(columnCount('Pendente')).toBe('0');
+    expect(columnCount('Concluída')).toBe('2');
+  });
 });
 
 async function open(url: string): Promise<RouterTestingHarness> {
@@ -273,6 +472,29 @@ function orderSelect(): HTMLElement {
   return screen.getByRole('combobox', { name: 'Ordenar por vencimento' });
 }
 
+async function openWithColumns(
+  pages: Partial<Record<TaskStatus, readonly Task[]>>,
+): Promise<RouterTestingHarness> {
+  const harness = await open('/tasks');
+  const tasksApi = TestBed.inject(TasksApi) as unknown as FakeTasksApi;
+  await vi.waitFor(() => {
+    expect(tasksApi.calls).toHaveLength(3);
+  });
+
+  for (const call of tasksApi.calls) {
+    const items = pages[call.query.status] ?? [];
+    call.response.next({ items: [...items], totalCount: items.length, pageNumber: 1 });
+    call.response.complete();
+  }
+
+  await settle(harness);
+  return harness;
+}
+
+function taskWith(id: string, title: string, status: TaskStatus): Task {
+  return { ...task(status), id, title };
+}
+
 async function openWithPendingTask(): Promise<RouterTestingHarness> {
   const harness = await open('/tasks');
   const tasksApi = TestBed.inject(TasksApi) as unknown as FakeTasksApi;
@@ -293,8 +515,46 @@ async function openWithPendingTask(): Promise<RouterTestingHarness> {
   return harness;
 }
 
-function column(name: string): HTMLElement {
-  return screen.getByRole('region', { name });
+function column(name: string, hidden = false): HTMLElement {
+  return screen.getByRole('region', { name, hidden });
+}
+
+function cardTitles(name: string, hidden = false): string[] {
+  return within(column(name, hidden))
+    .queryAllByRole('listitem', { hidden })
+    .map((item) => within(item).getByRole('heading', { hidden }).textContent?.trim() ?? '');
+}
+
+function dropTask(
+  harness: RouterTestingHarness,
+  dropped: Task,
+  from: TaskStatus,
+  to: TaskStatus,
+  index: number,
+): void {
+  const lists = harness.fixture.debugElement.queryAll(By.directive(CdkDropList));
+  const source = listWithStatus(lists, from);
+  const target = listWithStatus(lists, to);
+  target.triggerEventHandler('cdkDropListDropped', {
+    previousIndex: 0,
+    currentIndex: index,
+    item: { data: dropped },
+    container: target.injector.get(CdkDropList),
+    previousContainer: source.injector.get(CdkDropList),
+    isPointerOverContainer: true,
+    distance: { x: 0, y: 0 },
+    dropPoint: { x: 0, y: 0 },
+    event: new MouseEvent('mouseup'),
+  });
+}
+
+function listWithStatus(lists: readonly DebugElement[], status: TaskStatus): DebugElement {
+  const list = lists.find((element) => element.injector.get(CdkDropList).data === status);
+  if (list === undefined) {
+    throw new Error(`Missing drop list for ${status}.`);
+  }
+
+  return list;
 }
 
 function columnCount(name: string): string {

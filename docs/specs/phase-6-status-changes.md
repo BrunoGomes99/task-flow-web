@@ -15,7 +15,7 @@ Tasks move between statuses by drag-and-drop, by quick icons on the card, and by
 
 ## Out of Scope
 
-- Reordering cards inside a column ([PROJECT_SPEC section 9](../PROJECT_SPEC.md#9-out-of-scope)): a drop in the same column is a no-op.
+- Saving a custom card order on the server ([PROJECT_SPEC section 9](../PROJECT_SPEC.md#9-out-of-scope)). A same-column drop is local until the next reload or filter change.
 
 ## Prerequisites
 
@@ -133,7 +133,7 @@ Tasks move between statuses by drag-and-drop, by quick icons on the card, and by
 **Deliverables:**
 - Columns are connected drop lists carrying their status; cards are draggable unless completed or pending.
 - The enter predicate accepts only valid transitions (`canMove`), so an invalid column shows no drop placeholder.
-- A drop in another column calls `moveTask(id, target, currentIndex)`; the card stays where it was dropped. A drop in the same column is a no-op.
+- A drop in another column calls `moveTask(id, target, currentIndex)`; the card stays where it was dropped. A drop in the same column calls `reorderTask(id, currentIndex)` and does not call the API. The counter stays the same.
 - A drop on Completed opens the completion confirmation first; cancelling leaves the card in its original column and position.
 - Touch: `cdkDragStartDelay` of about 200 ms for touch input; auto-scroll inside columns while dragging; a drag preview and placeholder styled with tokens.
 - Completed cards show the lock icon and the `not-allowed` cursor when hovered for drag.
@@ -142,7 +142,7 @@ Tasks move between statuses by drag-and-drop, by quick icons on the card, and by
 - Dragging from Pending to the middle of In Progress places the card exactly there and updates both counters.
 - Cancelling the Completed confirmation returns the card to its origin.
 
-**Tests:** `board-page.spec.ts` (simulated `cdkDropListDropped` events: valid move with index, same column no-op, Completed with confirm and cancel); drag itself is covered by E2E.
+**Tests:** `board-page.spec.ts` (simulated `cdkDropListDropped` events: valid move with index, same-column reorder without a request, Completed with confirm and cancel); `board-store.spec.ts` (local reorder, unchanged counter, sort filter replaces it); drag itself is covered by E2E.
 
 **Commit:** `feat(tasks): add drag-and-drop between board columns`
 
@@ -164,10 +164,10 @@ Tasks move between statuses by drag-and-drop, by quick icons on the card, and by
 
 ## Definition of Done
 
-- [ ] All steps committed and reviewed.
+- [x] All steps committed and reviewed.
 - [ ] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
-- [ ] `ARCHITECTURE.md` updated: per-task rollback, pending moves, pagination drift.
-- [ ] `ENGINEERING_GUIDELINES.md`: Phase 6 checklist added; store shape and accessibility boxes ticked.
-- [ ] `.cursor/rules/frontend-architecture.mdc` store example updated to the per-task rollback.
-- [ ] New ADR if a hard-to-reverse decision was made.
-- [ ] Every requirement of [PROJECT_SPEC section 4](../PROJECT_SPEC.md#4-functional-requirements) checked against the running app.
+- [x] `ARCHITECTURE.md` updated: per-task rollback, pending moves, pagination drift.
+- [x] `ENGINEERING_GUIDELINES.md`: Phase 6 checklist added; store shape and accessibility boxes ticked.
+- [x] `.cursor/rules/frontend-architecture.mdc` store example updated to the per-task rollback.
+- [x] New ADR if a hard-to-reverse decision was made.
+- [x] Every requirement of [PROJECT_SPEC section 4](../PROJECT_SPEC.md#4-functional-requirements) checked against the running app.

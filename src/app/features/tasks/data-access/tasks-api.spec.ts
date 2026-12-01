@@ -131,13 +131,14 @@ describe('TasksApi', () => {
       request.flush(emptyPage());
     });
 
-    it('prefixes get, create, update and delete with API_BASE_URL', () => {
+    it('prefixes get, create, update, delete and status with API_BASE_URL', () => {
       const input = taskInput();
 
       api.getById('task-1').subscribe();
       api.create(input).subscribe();
       api.update('task-1', input).subscribe();
       api.delete('task-1').subscribe();
+      api.updateStatus('task-1', 'completed').subscribe();
 
       httpMock
         .expectOne(
@@ -160,6 +161,13 @@ describe('TasksApi', () => {
         .expectOne(
           (req) =>
             req.method === 'DELETE' && req.url === 'https://api.taskflow.example/api/tasks/task-1',
+        )
+        .flush(null, { status: 204, statusText: 'No Content' });
+      httpMock
+        .expectOne(
+          (req) =>
+            req.method === 'PATCH' &&
+            req.url === 'https://api.taskflow.example/api/tasks/task-1/status',
         )
         .flush(null, { status: 204, statusText: 'No Content' });
     });
@@ -239,6 +247,23 @@ describe('TasksApi', () => {
       expect(emitted).toBeUndefined();
     });
 
+    it('patches the status and completes with no content', () => {
+      let emitted: unknown = 'pending';
+
+      api.updateStatus('task-1', 'inProgress').subscribe((value) => {
+        emitted = value;
+      });
+
+      const request = httpMock.expectOne('/api/tasks/task-1/status');
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual({ status: 'inProgress' });
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+
+      request.flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(emitted).toBeUndefined();
+    });
+
     it('deletes the task and completes with no content', () => {
       let emitted: unknown = 'pending';
 
@@ -277,6 +302,11 @@ describe('TasksApi', () => {
           run: (options) => api.delete('task-1', options).subscribe(),
           method: 'DELETE',
           url: '/api/tasks/task-1',
+        },
+        {
+          run: (options) => api.updateStatus('task-1', 'completed', options).subscribe(),
+          method: 'PATCH',
+          url: '/api/tasks/task-1/status',
         },
       ];
 
@@ -341,7 +371,7 @@ function flushOk(request: TestRequest, method: string): void {
     return;
   }
 
-  if (method === 'PUT' || method === 'DELETE') {
+  if (method === 'PUT' || method === 'DELETE' || method === 'PATCH') {
     request.flush(null, { status: 204, statusText: 'No Content' });
     return;
   }

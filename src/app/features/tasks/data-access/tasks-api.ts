@@ -78,6 +78,12 @@ export class TasksApi {
       .pipe(map((): void => undefined));
   }
 
+  updateStatus(id: string, status: TaskStatus, options?: TaskRequestOptions): Observable<void> {
+    return this.http
+      .patch(this.url(`/api/tasks/${id}/status`), { status }, this.requestOptions(options))
+      .pipe(map((): void => undefined));
+  }
+
   private requestOptions(options?: TaskRequestOptions): { context: HttpContext } {
     return {
       context: new HttpContext().set(SKIP_ERROR_TOAST, options?.skipErrorToast === true),
