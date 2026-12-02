@@ -182,7 +182,7 @@ The authenticated layout around the board: sidebar with user card, summary and l
 
 - [x] All steps committed and reviewed.
 - [x] Lint, unit tests, build and E2E pass locally.
-- [ ] CI green on the PR to `dev`.
+- [x] CI green on the PR to `dev`.
 - [x] `ARCHITECTURE.md` reflects `core/task-summary/`, the toast policy (`SKIP_ERROR_TOAST`) and the shell routing.
 - [x] `ENGINEERING_GUIDELINES.md`: Phase 3 checklist added; theming boxes ticked.
 - [ ] Wordmark legibility on the dark sidebar confirmed with the user.

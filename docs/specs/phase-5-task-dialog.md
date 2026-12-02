@@ -185,8 +185,8 @@ Create, view, edit and delete tasks in a dialog over the board, opened by URL. C
 
 ## Definition of Done
 
-- [ ] All steps committed and reviewed.
-- [ ] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
-- [ ] `ARCHITECTURE.md` updated (dialog route flow, created-card insertion rule).
-- [ ] `ENGINEERING_GUIDELINES.md`: Phase 5 checklist added; forms boxes ticked.
-- [ ] New ADR if a hard-to-reverse decision was made (for example, the native date input, if it is kept).
+- [x] All steps committed and reviewed.
+- [x] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
+- [x] `ARCHITECTURE.md` updated (dialog route flow, created-card insertion rule).
+- [x] `ENGINEERING_GUIDELINES.md`: Phase 5 checklist added; forms boxes ticked.
+- [x] New ADR if a hard-to-reverse decision was made (for example, the native date input, if it is kept). No new ADR: the native date input stays replaceable, and card placement stays in ADR 0008.

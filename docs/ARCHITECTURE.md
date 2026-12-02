@@ -2,7 +2,7 @@
 
 This document explains the architecture of the TaskFlow SPA and how its parts fit together. It describes the **current** architecture; update it whenever the architecture changes. The reasons behind individual decisions are in [adr/](adr/).
 
-> **Status (2026-11-24):** Phase 3 shell is in place: theme toggle, toasts, the sidebar with the user card and summary, and the collapsible drawer. `/tasks` still renders the placeholder board inside the shell until Phase 4. A `401` logs the user out only when the request carried the session token, and the "account created" and "session expired" notices travel in the router navigation state. Global error toasts opt out with `SKIP_ERROR_TOAST`. The CI follow-up (no frontend compose override; Firefox and WebKit only on manual dispatch) stays in [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md).
+> **Status (2026-12-02):** Phases 1 to 6 are in place. The board loads each visible column on its own, with filters in the URL. Tasks are created, edited and deleted in a dialog over the board. Status changes are optimistic, with per-task rollback, quick icons, the "Mover para..." menu and drag-and-drop. A `401` logs the user out only when the request carried the session token, and the "account created" and "session expired" notices travel in the router navigation state. Global error toasts opt out with `SKIP_ERROR_TOAST`. The CI follow-up (no frontend compose override; Firefox and WebKit only on manual dispatch) stays in [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md).
 
 ---
 
@@ -63,7 +63,7 @@ e2e/
   mocked/                   Edge cases with mocked network
 ```
 
-After Phase 3, `core/api` has the generated types, `ApiError`, the error interceptor and the error codes. `core/auth` has the session store, the auth API and mappers, the auth interceptor and the guards. `core/theme` has the theme store and toggle. `core/notifications` has the toast store, the outlet mounted in the app root, and `SKIP_ERROR_TOAST`. `core/layout` has the shell, header and sidebar. `core/task-summary` has the summary API and store. `features/auth` has the login and register pages. `shared/ui` has the button, form field, alert, toast and avatar. `shared/utils` has `applyServerErrors`. `features/tasks` has the placeholder board. `e2e/real` covers register, login, the welcome toast, the empty summary, theme persistence and logout. `e2e/mocked` covers the expired session, the guards, a large summary, a `500` on the summary, and axe on the home page, the auth screens and the shell in both themes. The real board is still the target for Phase 4.
+`core/api` has the generated types, `ApiError`, the error interceptor and the error codes. `core/auth` has the session store, the auth API and mappers, the auth interceptor and the guards. `core/theme` has the theme store and toggle. `core/notifications` has the toast store, the outlet mounted in the app root, and `SKIP_ERROR_TOAST`. `core/layout` has the shell, header and sidebar. `core/task-summary` has the summary API and store. `features/auth` has the login and register pages. `shared/ui` has the button, form field, alert, toast, avatar, tooltip, badge, multi-select, infinite scroll, dialog, confirm dialog and menu. `shared/utils` has `applyServerErrors`, the date helpers and the due-date validator. `features/tasks` has the board, the task dialog and the status moves. `e2e/real` covers register, login, the shell, the board, the task dialog and status changes. `e2e/mocked` covers the expired session, the guards, summary failures, long columns, dialog errors, move failures and axe on the main screens in both themes.
 
 ### Dependency rules
 
@@ -117,13 +117,15 @@ Each store is an injectable service with private writable signals, public read-o
 
 ### Board data flow
 
-The URL is the source of truth for filters ([ADR 0004](adr/0004-url-is-the-source-of-truth-for-board-filters.md)). Each visible column queries the API with its own status and page ([ADR 0003](adr/0003-board-loads-each-column-independently.md)).
+The URL is the source of truth for filters ([ADR 0004](adr/0004-url-is-the-source-of-truth-for-board-filters.md)). The board page reads the query string, normalizes invalid values with `replaceUrl: true`, and calls `BoardStore.connect(filters)` once. The store debounces that signal by 300 ms, compares it by value, and reloads page 1 of every visible column, cancelling outdated requests with `switchMap`. Text filter changes also navigate with `replaceUrl: true`. Default values are omitted from the URL. Each visible column queries the API with its own status and page ([ADR 0003](adr/0003-board-loads-each-column-independently.md)).
 
 ```mermaid
 flowchart LR
   User -->|"types / selects"| FiltersBar
-  FiltersBar -->|"router.navigate (query params)"| Url[URL]
-  Url -->|"route signals"| BoardStore
+  FiltersBar -->|"filtersChange"| BoardPage
+  BoardPage -->|"router.navigate"| Url[URL]
+  Url -->|"query params"| BoardPage
+  BoardPage -->|"connect(filters)"| BoardStore
   BoardStore -->|"debounce + switchMap"| TasksApi[TasksApi]
   TasksApi -->|"GET /api/tasks?status=..."| Api[TaskFlow API]
   TasksApi -->|"DTO to Task"| BoardStore
@@ -131,6 +133,12 @@ flowchart LR
 ```
 
 Query parameters: `title`, `description`, `status` (comma-separated visible statuses), `order` (`asc` | `desc`).
+
+### Task dialog
+
+`/tasks/new` and `/tasks/:id` are child routes of the board, so the board stays mounted and shares the route-scoped `BoardStore`. `TaskDialogPage` opens a CDK dialog on init and, on close, returns to `/tasks` keeping the query string.
+
+Creating a task calls `POST /api/tasks`, then `GET /api/tasks/{id}`, then `addCreatedTask`. The card is inserted at the top of Pending and that counter increases by one, even when the column is sorted descending ([ADR 0008](adr/0008-optimistic-moves-and-card-placement.md)). If Pending is hidden, or the task does not match the current title and description filters, the card is not inserted; the success toast still shows. Editing calls `replaceTask`, which updates the card in place and keeps its position.
 
 ### Optimistic status change
 
@@ -230,6 +238,7 @@ See [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md) for the E2E strategy. Th
 
 ## Document History
 
+- **2026-12-02:** Phases 4 to 6 are in place. The board page normalizes the URL and calls `connect(filters)`; the store debounces. The task dialog is a child route, and a created card is inserted at the top of Pending.
 - **2026-12-01:** Status moves roll back per task. `pendingTaskIds` blocks a second move of the same card. Pagination can skip or repeat a task until the next reload.
 - **2026-12-01:** A same-column drop reorders locally through `reorderTask`. Filter changes, including due-date order, reload the column.
 - **2026-11-24:** Phase 3 shell. The status records the shell, toasts and summary. The shell calls `SummaryStore.load()` on creation.

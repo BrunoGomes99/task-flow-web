@@ -222,8 +222,8 @@ The read side of the board: three columns that load independently with infinite 
 
 ## Definition of Done
 
-- [ ] All steps committed and reviewed.
-- [ ] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
-- [ ] `ARCHITECTURE.md` board data flow matches the implementation (where debounce happens, `connect(filters)`, URL normalization).
-- [ ] `ENGINEERING_GUIDELINES.md`: Phase 4 checklist added; dates boxes ticked.
-- [ ] New ADR if a hard-to-reverse decision was made.
+- [x] All steps committed and reviewed.
+- [x] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
+- [x] `ARCHITECTURE.md` board data flow matches the implementation (where debounce happens, `connect(filters)`, URL normalization).
+- [x] `ENGINEERING_GUIDELINES.md`: Phase 4 checklist added; dates boxes ticked.
+- [x] New ADR if a hard-to-reverse decision was made. No new ADR: the board stays inside ADRs 0003, 0004 and 0005.
