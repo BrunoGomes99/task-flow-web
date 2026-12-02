@@ -25,7 +25,7 @@ let nextFiltersBarId = 0;
   templateUrl: './filters-bar.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class: 'block border-b border-border px-4 py-3 md:px-6',
+    class: 'block border-b border-accent-border px-4 py-3 md:px-6',
   },
 })
 export class FiltersBar {

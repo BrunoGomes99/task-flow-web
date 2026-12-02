@@ -13,4 +13,5 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class TooltipBubble {
   readonly message = input.required<string>();
   readonly tooltipId = input.required<string>();
+  readonly accentBorder = input(false);
 }

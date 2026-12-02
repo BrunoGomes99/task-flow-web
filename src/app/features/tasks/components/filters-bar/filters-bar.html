@@ -1,6 +1,6 @@
 <button
   type="button"
-  class="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-sm font-semibold md:hidden"
+  class="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold md:hidden dark:bg-surface"
   [attr.aria-expanded]="filtersOpen()"
   [attr.aria-controls]="panelId"
   (click)="toggleFilters()"
@@ -13,7 +13,7 @@
   <div class="relative min-w-0 flex-1 md:max-w-xs">
     <input
       type="text"
-      class="w-full rounded-xl border border-border bg-background py-2 pr-10 pl-3 text-sm text-text placeholder:text-secondary-text/60"
+      class="w-full rounded-xl border border-accent-border bg-background py-2 pr-10 pl-3 text-sm text-text placeholder:text-secondary-text/60"
       aria-label="Filtrar por título"
       placeholder="Filtrar por título"
       autocomplete="off"
@@ -35,7 +35,7 @@
   <div class="relative min-w-0 flex-1 md:max-w-xs">
     <input
       type="text"
-      class="w-full rounded-xl border border-border bg-background py-2 pr-10 pl-3 text-sm text-text placeholder:text-secondary-text/60"
+      class="w-full rounded-xl border border-accent-border bg-background py-2 pr-10 pl-3 text-sm text-text placeholder:text-secondary-text/60"
       aria-label="Filtrar por descrição"
       placeholder="Filtrar por descrição"
       autocomplete="off"
@@ -62,7 +62,7 @@
   />
 
   <select
-    class="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm font-semibold md:w-auto"
+    class="w-full rounded-xl border border-accent-border bg-background px-3 py-2 text-sm font-semibold md:w-auto"
     aria-label="Ordenar por vencimento"
     [value]="viewFilters().order"
     (change)="onOrderChange($event)"

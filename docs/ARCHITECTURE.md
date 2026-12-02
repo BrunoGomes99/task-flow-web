@@ -215,7 +215,9 @@ Feature routes are lazy-loaded. The task dialog is a child route, so the board s
 
 Design tokens (palette and semantic colors such as `--color-accent-text` or `--color-danger`) are CSS custom properties defined per theme. Tailwind utilities reference the tokens, so components never contain raw colors. A small inline script in `index.html` sets the `dark` class on `<html>` before Angular boots, using the saved choice or `prefers-color-scheme`.
 
-In the dark theme, `--color-secondary-text` uses the text color (`#e2c2c6`). Accent text (`#c179b9`) on the surface (`#502274`) is 3.67:1, below WCAG AA, so secondary copy (subtitles, field labels) does not use it. Accent text and icons keep `#c179b9`.
+Dark values follow `docs/design/dashboard-dark-v2.png` and `login-dark-v2.png`. The page, the sidebar and the auth card use `#191d34`. The header, task cards and dialogs use `#38216a`. In the light theme the page, the sidebar, the columns and the filters use `#efeaf4`. The header, the task cards, the dialogs and the auth card use `#cfc2e5`. The board gutter uses `#d9d1e2`. The sidebar edge, sidebar card borders, the profile divider, the filter bar edge, filter fields, the theme toggle, the due-date chip, the task-card outline and divider, the lock icon, the completed-column tooltip, the header edge, dialog borders except the delete button, and the login and register cards and their fields use `#a42cf6`. Light accent text and the focus ring use `#5e1884`, and light danger text uses `#7c1010`, so both clear 4.5:1 on `#cfc2e5`.
+
+In the dark theme, secondary text is `#a596ba` (4.81:1 on `#38216a`, 6.06:1 on `#191d34`). Accent `#9b23e7` is 2.99:1 as text on the page, so accent text and icons use `#c4aedb`. Buttons keep `#9b23e7` with white text (5.54:1). Borders use `#8550d0` and danger uses `#d68396`, lifted from the reference so they clear WCAG AA. Status chrome is the same in both themes: pending `#c179b9`, in progress `#f5a623`, completed `#3dd68c` on the column border, the title and the dots. Count text is `#421e3d`, `#64400e` and `#125837`. Error toasts and the expired-session notice use the logout red (`#721731`, border `#bd374f`, white text). Success toasts use `#268557` with a `#3dd68c` border and white text, because white on `#3dd68c` is 1.88:1.
 
 ---
 
@@ -238,6 +240,13 @@ See [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md) for the E2E strategy. Th
 
 ## Document History
 
+- **2026-12-02:** Light header, task cards and dialogs use `#cfc2e5`.
+- **2026-12-02:** Light header, task cards and dialogs use `#d8bcec`.
+- **2026-12-02:** Light sidebar matches the columns at `#efeaf4`. Header and task cards use `#bd9bee`. Sidebar cards, the task divider and the lock icon use `#a42cf6`.
+- **2026-12-02:** Light surfaces split into `#efeaf4` (page, columns, filters), `#c9a6e8` (sidebar, header, cards, dialogs) and `#d9d1e2` (board gutter). Overdue chips use `#520509` and `#d68396` in both themes.
+- **2026-12-02:** Error toasts use the logout red. Success toasts use a darkened green so white text clears 4.5:1, with `#3dd68c` as the lighter border.
+- **2026-12-02:** Status chrome is lilac, amber and green in both themes. Count text is lifted to clear 4.5:1 on the fill.
+- **2026-12-02:** Dark palette follows `dashboard-dark-v2` and `login-dark-v2`. Light palette is unchanged. Section 7 records the navy field, the purple surface, and the contrast adjustments for border and danger.
 - **2026-12-02:** Phases 4 to 6 are in place. The board page normalizes the URL and calls `connect(filters)`; the store debounces. The task dialog is a child route, and a created card is inserted at the top of Pending.
 - **2026-12-01:** Status moves roll back per task. `pendingTaskIds` blocks a second move of the same card. Pagination can skip or repeat a task until the next reload.
 - **2026-12-01:** A same-column drop reorders locally through `reorderTask`. Filter changes, including due-date order, reload the column.

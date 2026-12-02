@@ -10,7 +10,7 @@
       autocomplete="off"
       placeholder="Digite o título da tarefa (3 a 200 caracteres)"
       [formControl]="form.controls.title"
-      class="rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60 disabled:cursor-not-allowed disabled:opacity-60"
+      class="rounded-lg border border-accent-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60 disabled:cursor-not-allowed disabled:opacity-60"
     />
   </app-form-field>
 
@@ -24,7 +24,7 @@
       rows="4"
       placeholder="Adicione detalhes ou notas para esta tarefa (até 2000 caracteres)"
       [formControl]="form.controls.description"
-      class="min-h-24 resize-y rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60 disabled:cursor-not-allowed disabled:opacity-60"
+      class="min-h-24 resize-y rounded-lg border border-accent-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60 disabled:cursor-not-allowed disabled:opacity-60"
     ></textarea>
   </app-form-field>
 
@@ -35,7 +35,7 @@
         type="date"
         name="dueDate"
         [formControl]="form.controls.dueDate"
-        class="rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text disabled:cursor-not-allowed disabled:opacity-60"
+        class="rounded-lg border border-accent-border bg-background px-4 py-2.5 text-sm text-text disabled:cursor-not-allowed disabled:opacity-60"
       />
       <app-button
         class="self-start"

@@ -33,7 +33,7 @@ interface DialogTitleContainer {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'flex h-full max-h-full min-h-0 flex-col bg-surface text-text shadow-lg max-sm:rounded-none sm:rounded-2xl sm:border sm:border-border',
+      'flex h-full max-h-full min-h-0 flex-col bg-surface text-text shadow-lg max-sm:rounded-none sm:rounded-2xl sm:border sm:border-accent-border',
   },
 })
 export class DialogFrame {

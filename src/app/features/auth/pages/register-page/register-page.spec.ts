@@ -12,6 +12,17 @@ import type { RegisterResult } from '@core/auth/auth-models';
 import { RegisterPage } from './register-page';
 
 describe('RegisterPage', () => {
+  it('uses the accent border on the card and the fields', async () => {
+    await renderPage(vi.fn());
+
+    expect(document.querySelector('app-auth-card section')).toHaveClass('border-accent-border');
+    expect(screen.getByRole('textbox', { name: 'Nome completo' })).toHaveClass(
+      'border-accent-border',
+    );
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveClass('border-accent-border');
+    expect(screen.getByLabelText('Senha')).toHaveClass('border-accent-border');
+  });
+
   it('shows validation messages after submit and does not call the API', async () => {
     const register = vi.fn();
     const user = userEvent.setup();

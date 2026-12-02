@@ -143,7 +143,9 @@ describe('BoardColumn', () => {
     const info = screen.getByRole('button', { name: 'Informações sobre tarefas concluídas' });
     await user.click(info);
 
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(LOCKED_HINT);
+    const tooltip = await screen.findByRole('tooltip');
+    expect(tooltip).toHaveTextContent(LOCKED_HINT);
+    expect(tooltip.querySelector('p')).toHaveClass('border-accent-border');
     expect(info).toHaveAccessibleDescription(LOCKED_HINT);
   });
 

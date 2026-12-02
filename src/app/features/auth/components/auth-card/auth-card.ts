@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 @Component({
@@ -10,4 +10,6 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     class: 'block w-full max-w-md',
   },
 })
-export class AuthCard {}
+export class AuthCard {
+  readonly accentBorder = input(false, { transform: booleanAttribute });
+}

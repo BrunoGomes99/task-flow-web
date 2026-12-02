@@ -10,11 +10,11 @@ export type ToastVariant = 'success' | 'error';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'pointer-events-auto flex w-full items-start gap-3 rounded-xl border bg-surface px-4 py-3 shadow-lg',
-    '[class.border-danger]': 'kind() === "error"',
-    '[class.text-danger]': 'kind() === "error"',
-    '[class.border-border]': 'kind() === "success"',
-    '[class.text-text]': 'kind() === "success"',
+      'pointer-events-auto flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-white shadow-lg',
+    '[class.border-logout-border]': 'kind() === "error"',
+    '[class.bg-logout]': 'kind() === "error"',
+    '[class.border-toast-success-border]': 'kind() === "success"',
+    '[class.bg-toast-success]': 'kind() === "success"',
   },
 })
 export class Toast {

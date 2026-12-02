@@ -44,7 +44,7 @@ export class TaskCard {
 
 - Build UI on Angular CDK (`Dialog`, `Overlay`, `DragDrop`, `A11yModule`); no component library.
 - Tailwind v4 utilities over theme tokens (CSS custom properties). Never write raw hex colors in templates or component styles.
-- Dark theme accent text/icons use the accent-text token (`#c179b9`), not `#a42cd6`.
+- Dark theme accent text/icons use the accent-text token (`#c4aedb`), not `#9b23e7`.
 - Red only for danger, errors and overdue, always with icon and text.
 - Icons from `@lucide/angular` (not `lucide-angular`).
 - Logo: full logo on the auth card, wordmark at the top of the sidebar, symbol for favicon and mobile header. Use the optimized app assets, never the originals in `docs/design/`. Logo colors are a brand asset, exempt from the palette rule. Do not alter the logo without asking.
