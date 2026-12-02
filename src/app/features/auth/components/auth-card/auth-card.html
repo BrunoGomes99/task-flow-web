@@ -1,4 +1,4 @@
-<section class="rounded-2xl border border-border bg-surface px-5 py-8 shadow-sm sm:px-8">
+<section class="rounded-2xl border border-border bg-surface px-5 py-8 shadow-sm sm:px-8 dark:bg-background">
   <picture class="mx-auto block w-[126px]">
     <source type="image/webp" srcset="/images/logo.webp 1x, /images/logo@2x.webp 2x" />
     <img
@@ -15,7 +15,10 @@
     Gerenciador de Tarefas no estilo Kanban
   </p>
 
-  <nav class="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-background p-1" aria-label="Autenticação">
+  <nav
+    class="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-background p-1 dark:bg-auth-tabs"
+    aria-label="Autenticação"
+  >
     <a
       routerLink="/login"
       routerLinkActive="bg-accent text-white"

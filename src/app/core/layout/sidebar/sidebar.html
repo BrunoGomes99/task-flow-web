@@ -1,5 +1,5 @@
 <aside
-  class="flex h-full min-h-dvh flex-col gap-6 border-r border-border bg-surface px-4 py-5"
+  class="flex h-full min-h-dvh flex-col gap-6 border-r border-border bg-surface px-4 py-5 dark:bg-background"
   aria-label="Barra lateral"
 >
   <div class="flex flex-col items-start gap-2">
@@ -15,7 +15,7 @@
       />
     </picture>
     <p
-      class="rounded-md bg-background px-2 py-0.5 text-xs font-semibold tracking-wider text-secondary-text"
+      class="rounded-md bg-board px-2 py-0.5 text-xs font-semibold tracking-wider text-secondary-text"
     >
       WORKSPACE
     </p>
@@ -83,7 +83,7 @@
     }
   </section>
 
-  <app-button class="mt-auto w-full" variant="secondary" (click)="logout()">
+  <app-button class="mt-auto w-full" variant="logout" (click)="logout()">
     <svg lucideLogOut class="size-4" aria-hidden="true" />
     Sair da Conta
   </app-button>

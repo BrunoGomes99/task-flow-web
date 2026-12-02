@@ -158,17 +158,18 @@ Always asks for confirmation: "Você tem certeza que deseja excluir "{título}"?
 The Figma Make prototype in [design/](design/) (screenshots and `taskflow_dashboard.tsx`) is a **visual reference only**. When it diverges from this document, **this document wins**. Divergences not covered here must be discussed before implementation.
 
 - **Light palette:** `#f8f4f9` (background), `#ffffff` (cards, containers), `#e2c2c6` / `#dfc8d9` (borders), `#2f242c` (text), `#502274` (secondary text), `#a42cd6` (primary accent).
-- **Dark palette:** `#2f242c` (background), `#502274` (sidebar, containers), `#a42cd6` (primary buttons and accent backgrounds), `#c179b9` (accent text and icons), `#e2c2c6` (text).
-- **Contrast rule:** in the dark theme, accent **text and icons** use `#c179b9`, because `#a42cd6` fails WCAG on dark backgrounds. `#a42cd6` stays on buttons with white text.
-- **Status colors** use palette tones, not off-palette colors.
-- **Red** is reserved for danger and errors: delete actions and dialog, error messages and toasts, and overdue tasks. It is always paired with an icon and explicit text.
-- **Logout** uses a neutral palette tone (it is not destructive).
+- **Dark palette** (from [dashboard-dark-v2.png](design/dashboard-dark-v2.png) and [login-dark-v2.png](design/login-dark-v2.png)): `#191d34` (page, sidebar, auth card, fields), `#22224a` (auth tab track), `#000000` (board column area and the WORKSPACE badge), `#38216a` (header, task cards, dialogs), `#8550d0` (borders), `#f7f4fc` (text), `#a596ba` (secondary text), `#9b23e7` (primary buttons and accent fills), `#c4aedb` (accent text and icons), `#d68396` (danger), `#520509` (overdue badge).
+- **Contrast rule:** in the dark theme, accent **text and icons** use `#c4aedb`, because `#9b23e7` is 2.99:1 on the page. `#9b23e7` stays on buttons with white text (5.54:1). The reference border `#7c43cc` is 2.79:1 on the page, so borders use `#8550d0` (3.20:1). The reference overdue rose `#ca6079` is 3.63:1 on the surface, so danger text uses `#d68396` (4.73:1 on the surface, 5.96:1 on the page). Secondary text `#a596ba` clears 4.5:1 on both.
+- **Status colors** are the same in both themes. Pending `#c179b9`, in progress `#f5a623` and completed `#3dd68c` color the column border, the column title, the column dot and the sidebar dot. The column count uses that color as its fill. The requested badge text (`#5b2a55`, `#704810`, `#14613c`) is 3.51:1, 3.95:1 and 3.99:1 on those fills, so the text is `#421e3d` (4.51:1), `#64400e` (4.54:1) and `#125837` (4.52:1). On the light page the title colors are 2.88:1, 1.86:1 and 1.72:1; they stay, so a status does not change color with the theme.
+- **Red** is reserved for danger and errors: delete actions and dialog, error messages and toasts, overdue tasks, and the logout button. It is always paired with an icon and explicit text.
+- **Logout** is a filled button, as in [dashboard-dark-v2.png](design/dashboard-dark-v2.png): `#721731` fill, `#bd374f` border (lighter red, 3.02:1 on the dark sidebar), white label (11.16:1 on the fill). Hover moves the fill to `#a32c44`. It still only ends the session on the client.
+- **Toasts** use the same colors in both themes. Error toasts use the logout fill `#721731`, the border `#bd374f` and white text. Success and welcome toasts use white text. The requested success fill `#3dd68c` is 1.88:1 with white, so the fill is `#268557` (4.59:1) and `#3dd68c` is the lighter border.
 - **Logo:** the originals, with transparent backgrounds, are in [design/](design/):
   - `logo-taskflow.png` is the full logo (symbol and name), used on the auth card.
   - `logo-taskflow-titulo.png` is the wordmark (name only), used at the top of the sidebar.
   - The symbol alone (infinity and check mark) is cropped from the full logo and used as the favicon and in the mobile header.
   - The logo colors, including the pink check mark, are a brand asset and do not follow the palette rule.
-  - If the wordmark is not legible on the dark sidebar (`#502274`), the fix (a light variant or a different background) must be discussed before being applied.
+  - If the wordmark is not legible on the dark sidebar (`#191d34`), the fix (a light variant or a different background) must be discussed before being applied.
 - Icons: Lucide, as in the prototype.
 - Color changes beyond the prototype must be discussed before being applied.
 - The prototype's "Preencher dados de teste (demo@taskflow.com)" button is not part of the product.

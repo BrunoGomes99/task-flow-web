@@ -82,7 +82,7 @@ Implementation standards for the TaskFlow Angular SPA. Use the checkboxes to tra
 
 - [x] Palette and semantic colors defined once as CSS custom properties per theme; Tailwind utilities consume the tokens. No raw hex colors in templates.
 - [x] Dark theme via a class on `<html>`, initialized before Angular boots from `localStorage` or `prefers-color-scheme` (no flash of the wrong theme).
-- [x] Contrast rule: accent text and icons in the dark theme use the `#c179b9` token.
+- [x] Contrast rule: accent text and icons in the dark theme use the `#c4aedb` token.
 - [x] Red only for danger, errors and overdue; always with an icon and text.
 
 ### Accessibility
@@ -141,7 +141,7 @@ Implementation standards for the TaskFlow Angular SPA. Use the checkboxes to tra
 - [x] Register and login use typed Reactive Forms. Password is at least 8 characters. Server field errors are applied to the matching controls. Notices travel in the navigation state (`registered`, `sessionExpired`).
 - [x] Button, form field, alert and auth card. No "Preencher dados de teste" button.
 - [x] E2E against the real API for register and login, each with a unique e-mail. Mocked network for the expired session and the guards. Axe on `/login` and `/register` in both themes.
-- [x] Dark secondary text uses `#e2c2c6`, the palette text color that meets WCAG AA on the `#502274` surface.
+- [x] Dark secondary text uses `#a596ba`, which meets WCAG AA on the `#191d34` page and the `#38216a` surface.
 
 ## Phase 3 — Shell
 

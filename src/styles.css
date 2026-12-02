@@ -18,6 +18,14 @@
   --color-status-pending: var(--color-status-pending);
   --color-status-in-progress: var(--color-status-in-progress);
   --color-status-completed: var(--color-status-completed);
+  --color-auth-tabs: var(--color-auth-tabs);
+  --color-board: var(--color-board);
+  --color-overdue: var(--color-overdue);
+  --color-logout: var(--color-logout);
+  --color-logout-border: var(--color-logout-border);
+  --color-logout-hover: var(--color-logout-hover);
+  --color-toast-success: var(--color-toast-success);
+  --color-toast-success-border: var(--color-toast-success-border);
 }
 
 html {
@@ -36,7 +44,10 @@ html {
     --color-focus-ring 200ms ease,
     --color-status-pending 200ms ease,
     --color-status-in-progress 200ms ease,
-    --color-status-completed 200ms ease;
+    --color-status-completed 200ms ease,
+    --color-auth-tabs 200ms ease,
+    --color-board 200ms ease,
+    --color-overdue 200ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
