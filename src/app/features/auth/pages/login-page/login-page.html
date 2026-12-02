@@ -4,7 +4,7 @@
   </div>
 
   <div class="flex flex-1 items-center justify-center">
-    <app-auth-card>
+    <app-auth-card accentBorder>
       <h1 class="sr-only">Entrar</h1>
 
       <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()">
@@ -13,7 +13,7 @@
             <app-alert>Conta criada com sucesso. Faça login para continuar.</app-alert>
           }
           @case ('sessionExpired') {
-            <app-alert>Sua sessão expirou. Faça login novamente.</app-alert>
+            <app-alert variant="error">Sua sessão expirou. Faça login novamente.</app-alert>
           }
         }
 
@@ -29,7 +29,7 @@
             autocomplete="email"
             placeholder="seu.email@exemplo.com"
             [formControl]="form.controls.email"
-            class="rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60"
+            class="rounded-lg border border-accent-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60"
           />
         </app-form-field>
 
@@ -41,7 +41,7 @@
             autocomplete="current-password"
             placeholder="••••••••"
             [formControl]="form.controls.password"
-            class="rounded-lg border border-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60"
+            class="rounded-lg border border-accent-border bg-background px-4 py-2.5 text-sm text-text placeholder:text-secondary-text/60"
           />
         </app-form-field>
 

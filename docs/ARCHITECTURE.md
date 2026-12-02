@@ -2,7 +2,7 @@
 
 This document explains the architecture of the TaskFlow SPA and how its parts fit together. It describes the **current** architecture; update it whenever the architecture changes. The reasons behind individual decisions are in [adr/](adr/).
 
-> **Status (2026-11-24):** Phase 3 shell is in place: theme toggle, toasts, the sidebar with the user card and summary, and the collapsible drawer. `/tasks` still renders the placeholder board inside the shell until Phase 4. A `401` logs the user out only when the request carried the session token, and the "account created" and "session expired" notices travel in the router navigation state. Global error toasts opt out with `SKIP_ERROR_TOAST`. The CI follow-up (no frontend compose override; Firefox and WebKit only on manual dispatch) stays in [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md).
+> **Status (2026-12-02):** Phases 1 to 6 are in place. The board loads each visible column on its own, with filters in the URL. Tasks are created, edited and deleted in a dialog over the board. Status changes are optimistic, with per-task rollback, quick icons, the "Mover para..." menu and drag-and-drop. A `401` logs the user out only when the request carried the session token, and the "account created" and "session expired" notices travel in the router navigation state. Global error toasts opt out with `SKIP_ERROR_TOAST`. The CI follow-up (no frontend compose override; Firefox and WebKit only on manual dispatch) stays in [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md).
 
 ---
 
@@ -63,7 +63,7 @@ e2e/
   mocked/                   Edge cases with mocked network
 ```
 
-After Phase 3, `core/api` has the generated types, `ApiError`, the error interceptor and the error codes. `core/auth` has the session store, the auth API and mappers, the auth interceptor and the guards. `core/theme` has the theme store and toggle. `core/notifications` has the toast store, the outlet mounted in the app root, and `SKIP_ERROR_TOAST`. `core/layout` has the shell, header and sidebar. `core/task-summary` has the summary API and store. `features/auth` has the login and register pages. `shared/ui` has the button, form field, alert, toast and avatar. `shared/utils` has `applyServerErrors`. `features/tasks` has the placeholder board. `e2e/real` covers register, login, the welcome toast, the empty summary, theme persistence and logout. `e2e/mocked` covers the expired session, the guards, a large summary, a `500` on the summary, and axe on the home page, the auth screens and the shell in both themes. The real board is still the target for Phase 4.
+`core/api` has the generated types, `ApiError`, the error interceptor and the error codes. `core/auth` has the session store, the auth API and mappers, the auth interceptor and the guards. `core/theme` has the theme store and toggle. `core/notifications` has the toast store, the outlet mounted in the app root, and `SKIP_ERROR_TOAST`. `core/layout` has the shell, header and sidebar. `core/task-summary` has the summary API and store. `features/auth` has the login and register pages. `shared/ui` has the button, form field, alert, toast, avatar, tooltip, badge, multi-select, infinite scroll, dialog, confirm dialog and menu. `shared/utils` has `applyServerErrors`, the date helpers and the due-date validator. `features/tasks` has the board, the task dialog and the status moves. `e2e/real` covers register, login, the shell, the board, the task dialog and status changes. `e2e/mocked` covers the expired session, the guards, summary failures, long columns, dialog errors, move failures and axe on the main screens in both themes.
 
 ### Dependency rules
 
@@ -117,13 +117,15 @@ Each store is an injectable service with private writable signals, public read-o
 
 ### Board data flow
 
-The URL is the source of truth for filters ([ADR 0004](adr/0004-url-is-the-source-of-truth-for-board-filters.md)). Each visible column queries the API with its own status and page ([ADR 0003](adr/0003-board-loads-each-column-independently.md)).
+The URL is the source of truth for filters ([ADR 0004](adr/0004-url-is-the-source-of-truth-for-board-filters.md)). The board page reads the query string, normalizes invalid values with `replaceUrl: true`, and calls `BoardStore.connect(filters)` once. The store debounces that signal by 300 ms, compares it by value, and reloads page 1 of every visible column, cancelling outdated requests with `switchMap`. Text filter changes also navigate with `replaceUrl: true`. Default values are omitted from the URL. Each visible column queries the API with its own status and page ([ADR 0003](adr/0003-board-loads-each-column-independently.md)).
 
 ```mermaid
 flowchart LR
   User -->|"types / selects"| FiltersBar
-  FiltersBar -->|"router.navigate (query params)"| Url[URL]
-  Url -->|"route signals"| BoardStore
+  FiltersBar -->|"filtersChange"| BoardPage
+  BoardPage -->|"router.navigate"| Url[URL]
+  Url -->|"query params"| BoardPage
+  BoardPage -->|"connect(filters)"| BoardStore
   BoardStore -->|"debounce + switchMap"| TasksApi[TasksApi]
   TasksApi -->|"GET /api/tasks?status=..."| Api[TaskFlow API]
   TasksApi -->|"DTO to Task"| BoardStore
@@ -131,6 +133,12 @@ flowchart LR
 ```
 
 Query parameters: `title`, `description`, `status` (comma-separated visible statuses), `order` (`asc` | `desc`).
+
+### Task dialog
+
+`/tasks/new` and `/tasks/:id` are child routes of the board, so the board stays mounted and shares the route-scoped `BoardStore`. `TaskDialogPage` opens a CDK dialog on init and, on close, returns to `/tasks` keeping the query string.
+
+Creating a task calls `POST /api/tasks`, then `GET /api/tasks/{id}`, then `addCreatedTask`. The card is inserted at the top of Pending and that counter increases by one, even when the column is sorted descending ([ADR 0008](adr/0008-optimistic-moves-and-card-placement.md)). If Pending is hidden, or the task does not match the current title and description filters, the card is not inserted; the success toast still shows. Editing calls `replaceTask`, which updates the card in place and keeps its position.
 
 ### Optimistic status change
 
@@ -207,7 +215,9 @@ Feature routes are lazy-loaded. The task dialog is a child route, so the board s
 
 Design tokens (palette and semantic colors such as `--color-accent-text` or `--color-danger`) are CSS custom properties defined per theme. Tailwind utilities reference the tokens, so components never contain raw colors. A small inline script in `index.html` sets the `dark` class on `<html>` before Angular boots, using the saved choice or `prefers-color-scheme`.
 
-In the dark theme, `--color-secondary-text` uses the text color (`#e2c2c6`). Accent text (`#c179b9`) on the surface (`#502274`) is 3.67:1, below WCAG AA, so secondary copy (subtitles, field labels) does not use it. Accent text and icons keep `#c179b9`.
+Dark values follow `docs/design/dashboard-dark-v2.png` and `login-dark-v2.png`. The page, the sidebar and the auth card use `#191d34`. The header, task cards and dialogs use `#38216a`. In the light theme the page, the sidebar, the columns and the filters use `#efeaf4`. The header, the task cards, the dialogs and the auth card use `#cfc2e5`. The board gutter uses `#d9d1e2`. The sidebar edge, sidebar card borders, the profile divider, the filter bar edge, filter fields, the theme toggle, the due-date chip, the task-card outline and divider, the lock icon, the completed-column tooltip, the header edge, dialog borders except the delete button, and the login and register cards and their fields use `#a42cf6`. Light accent text and the focus ring use `#5e1884`, and light danger text uses `#7c1010`, so both clear 4.5:1 on `#cfc2e5`.
+
+In the dark theme, secondary text is `#a596ba` (4.81:1 on `#38216a`, 6.06:1 on `#191d34`). Accent `#9b23e7` is 2.99:1 as text on the page, so accent text and icons use `#c4aedb`. Buttons keep `#9b23e7` with white text (5.54:1). Borders use `#8550d0` and danger uses `#d68396`, lifted from the reference so they clear WCAG AA. Status chrome is the same in both themes: pending `#c179b9`, in progress `#f5a623`, completed `#3dd68c` on the column border, the title and the dots. Count text is `#421e3d`, `#64400e` and `#125837`. Error toasts and the expired-session notice use the logout red (`#721731`, border `#bd374f`, white text). Success toasts use `#268557` with a `#3dd68c` border and white text, because white on `#3dd68c` is 1.88:1.
 
 ---
 
@@ -230,6 +240,14 @@ See [ADR 0009](adr/0009-hybrid-e2e-against-real-api.md) for the E2E strategy. Th
 
 ## Document History
 
+- **2026-12-02:** Light header, task cards and dialogs use `#cfc2e5`.
+- **2026-12-02:** Light header, task cards and dialogs use `#d8bcec`.
+- **2026-12-02:** Light sidebar matches the columns at `#efeaf4`. Header and task cards use `#bd9bee`. Sidebar cards, the task divider and the lock icon use `#a42cf6`.
+- **2026-12-02:** Light surfaces split into `#efeaf4` (page, columns, filters), `#c9a6e8` (sidebar, header, cards, dialogs) and `#d9d1e2` (board gutter). Overdue chips use `#520509` and `#d68396` in both themes.
+- **2026-12-02:** Error toasts use the logout red. Success toasts use a darkened green so white text clears 4.5:1, with `#3dd68c` as the lighter border.
+- **2026-12-02:** Status chrome is lilac, amber and green in both themes. Count text is lifted to clear 4.5:1 on the fill.
+- **2026-12-02:** Dark palette follows `dashboard-dark-v2` and `login-dark-v2`. Light palette is unchanged. Section 7 records the navy field, the purple surface, and the contrast adjustments for border and danger.
+- **2026-12-02:** Phases 4 to 6 are in place. The board page normalizes the URL and calls `connect(filters)`; the store debounces. The task dialog is a child route, and a created card is inserted at the top of Pending.
 - **2026-12-01:** Status moves roll back per task. `pendingTaskIds` blocks a second move of the same card. Pagination can skip or repeat a task until the next reload.
 - **2026-12-01:** A same-column drop reorders locally through `reorderTask`. Filter changes, including due-date order, reload the column.
 - **2026-11-24:** Phase 3 shell. The status records the shell, toasts and summary. The shell calls `SummaryStore.load()` on creation.

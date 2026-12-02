@@ -25,6 +25,18 @@ export interface TaskDrop {
   readonly index: number;
 }
 
+const COLUMN_ACCENT: Record<TaskStatus, string> = {
+  pending: 'var(--color-status-pending)',
+  inProgress: 'var(--color-status-in-progress)',
+  completed: 'var(--color-status-completed)',
+};
+
+const COLUMN_INK: Record<TaskStatus, string> = {
+  pending: 'var(--color-status-pending-ink)',
+  inProgress: 'var(--color-status-in-progress-ink)',
+  completed: 'var(--color-status-completed-ink)',
+};
+
 let nextColumnId = 0;
 
 @Component({
@@ -42,9 +54,31 @@ let nextColumnId = 0;
   ],
   templateUrl: './board-column.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  /*
+   * The host already carries `border-border`, and the count badge paints its own
+   * fill. These rules sit outside Tailwind's layer, so the status color wins
+   * in both themes.
+   */
+  styles: `
+    :host {
+      border-color: var(--column-accent);
+    }
+
+    :host h2 {
+      color: var(--column-accent);
+    }
+
+    :host app-badge {
+      background-color: var(--column-accent);
+      border-color: var(--column-accent);
+      color: var(--column-ink);
+    }
+  `,
   host: {
     class:
       'flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-background',
+    '[style.--column-accent]': 'columnAccent()',
+    '[style.--column-ink]': 'columnInk()',
   },
 })
 export class BoardColumn {
@@ -65,6 +99,8 @@ export class BoardColumn {
 
   protected readonly headingId = `board-column-${nextColumnId++}`;
   protected readonly label = computed(() => TASK_STATUS_LABELS[this.status()]);
+  protected readonly columnAccent = computed(() => COLUMN_ACCENT[this.status()]);
+  protected readonly columnInk = computed(() => COLUMN_INK[this.status()]);
   protected readonly skeletonRows = [0, 1, 2];
   protected readonly lockedHint =
     'Tarefas concluídas ficam travadas e não podem ser editadas nem movidas.';

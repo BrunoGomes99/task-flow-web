@@ -5,6 +5,7 @@ import {
   Directive,
   ElementRef,
   ViewContainerRef,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -33,6 +34,10 @@ const TOOLTIP_POSITIONS: ConnectedPosition[] = [
 })
 export class Tooltip {
   readonly appTooltip = input.required<string>();
+  readonly accentBorder = input(false, {
+    alias: 'appTooltipAccentBorder',
+    transform: booleanAttribute,
+  });
 
   private readonly overlay = inject(Overlay);
   private readonly elementRef = inject(ElementRef<HTMLElement>);
@@ -94,6 +99,7 @@ export class Tooltip {
     this.bubble = this.overlayRef.attach(new ComponentPortal(TooltipBubble, this.viewContainerRef));
     this.bubble.setInput('tooltipId', this.tooltipId);
     this.bubble.setInput('message', this.appTooltip());
+    this.bubble.setInput('accentBorder', this.accentBorder());
     this.visible.set(true);
   }
 

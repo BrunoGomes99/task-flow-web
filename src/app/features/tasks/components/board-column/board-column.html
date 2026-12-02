@@ -14,6 +14,7 @@
           type="button"
           class="inline-flex rounded-md p-1 text-accent-text"
           [appTooltip]="lockedHint"
+          appTooltipAccentBorder
           aria-label="Informações sobre tarefas concluídas"
         >
           <svg lucideInfo class="size-4" aria-hidden="true" />
@@ -28,7 +29,7 @@
       <div role="status" aria-busy="true" aria-label="Carregando tarefas">
         @for (row of skeletonRows; track row) {
           <div
-            class="mb-3 h-24 animate-pulse rounded-xl border border-border bg-surface"
+            class="mb-3 h-24 animate-pulse rounded-xl border border-accent-border bg-surface"
             aria-hidden="true"
           ></div>
         }

@@ -165,7 +165,7 @@ Tasks move between statuses by drag-and-drop, by quick icons on the card, and by
 ## Definition of Done
 
 - [x] All steps committed and reviewed.
-- [ ] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
+- [x] Lint, unit tests, build and E2E pass; CI green on the PR to `dev`.
 - [x] `ARCHITECTURE.md` updated: per-task rollback, pending moves, pagination drift.
 - [x] `ENGINEERING_GUIDELINES.md`: Phase 6 checklist added; store shape and accessibility boxes ticked.
 - [x] `.cursor/rules/frontend-architecture.mdc` store example updated to the per-task rollback.

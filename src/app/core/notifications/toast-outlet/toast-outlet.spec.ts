@@ -17,14 +17,15 @@ describe('ToastOutlet', () => {
     expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument();
   });
 
-  it('announces an error toast as an alert using the danger token', async () => {
+  it('announces an error toast as an alert on the logout red', async () => {
     await render(ToastOutlet);
     TestBed.inject(ToastStore).error('Ocorreu um erro inesperado. Tente novamente.');
     TestBed.tick();
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Ocorreu um erro inesperado. Tente novamente.');
-    expect(alert.querySelector('.text-danger')).not.toBeNull();
+    expect(alert.querySelector('.bg-logout')).not.toBeNull();
+    expect(alert.querySelector('.text-white')).not.toBeNull();
     expect(
       screen
         .queryByText('Ocorreu um erro inesperado. Tente novamente.')
