@@ -11,7 +11,7 @@ import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
   ],
   host: {
     class:
-      'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors border border-border bg-surface text-text hover:bg-background disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface',
+      'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors border border-accent-border bg-surface text-text hover:bg-background disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-surface',
   },
 })
 export class MenuTrigger {}
@@ -20,7 +20,7 @@ export class MenuTrigger {}
   selector: '[appMenu]',
   hostDirectives: [CdkMenu],
   host: {
-    class: 'min-w-56 rounded-xl border border-border bg-surface p-1 shadow-md',
+    class: 'min-w-56 rounded-xl border border-accent-border bg-surface p-1 shadow-md',
   },
 })
 export class Menu {

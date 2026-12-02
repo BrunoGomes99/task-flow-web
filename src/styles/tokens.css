@@ -3,12 +3,20 @@
  * lilac, amber and green for the border, dot, title and count fill.
  * Danger is the only red.
  *
- * Light danger #cc2f2f clears 4.5:1 on white. The reference dark rose #ca6079
- * is 3.63:1 on the dark surface, so the dark token is #d68396 (4.73:1 on
- * #38216a, 5.96:1 on #191d34). The reference dark border #7c43cc is 2.79:1
- * on the page, so the border token is #8550d0 (3.20:1 on #191d34).
- * Accent #9b23e7 is a fill with white text (5.54:1). It is 2.99:1 as text
- * on the page, so dark accent text and icons use #c4aedb.
+ * Light surfaces: #efeaf4 is the page, the sidebar, the columns and the filters.
+ * #cfc2e5 is the header, the task cards and the dialogs. #d9d1e2 is the board gutter.
+ * Accent #a42cd6 is 3.20:1 as text on #cfc2e5, so light accent text, icons and
+ * the focus ring use #5e1884 (6.44:1). Buttons keep #a42cd6 with white text (5.37:1).
+ * Light danger #cc2f2f is 3.11:1 on #cfc2e5, so the token is #7c1010 (6.45:1).
+ * Sidebar cards, the task-card divider and the lock icon use #a42cf6. In the
+ * dark theme that token falls back to the dark border, so those edges stay #8550d0.
+ * The overdue chip is #520509 with #d68396 text in both themes (5.45:1).
+ *
+ * The reference dark rose #ca6079 is 3.63:1 on the dark surface, so the dark
+ * danger token is #d68396 (4.73:1 on #38216a, 5.96:1 on #191d34). The reference
+ * dark border #7c43cc is 2.79:1 on the page, so the border token is #8550d0
+ * (3.20:1 on #191d34). Accent #9b23e7 is a fill with white text (5.54:1). It is
+ * 2.99:1 as text on the page, so dark accent text and icons use #c4aedb.
  *
  * @property initial-value must be a color literal, so it repeats the light token.
  * That registration is what lets the theme crossfade instead of snapping.
@@ -16,13 +24,13 @@
 @property --color-background {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f8f4f9;
+  initial-value: #efeaf4;
 }
 
 @property --color-surface {
   syntax: '<color>';
   inherits: true;
-  initial-value: #ffffff;
+  initial-value: #cfc2e5;
 }
 
 @property --color-border {
@@ -52,19 +60,25 @@
 @property --color-accent-text {
   syntax: '<color>';
   inherits: true;
-  initial-value: #a42cd6;
+  initial-value: #5e1884;
 }
 
 @property --color-danger {
   syntax: '<color>';
   inherits: true;
-  initial-value: #cc2f2f;
+  initial-value: #7c1010;
 }
 
 @property --color-focus-ring {
   syntax: '<color>';
   inherits: true;
-  initial-value: #a42cd6;
+  initial-value: #5e1884;
+}
+
+@property --color-accent-border {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a42cf6;
 }
 
 @property --color-status-pending {
@@ -88,30 +102,33 @@
 @property --color-auth-tabs {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f8f4f9;
+  initial-value: #efeaf4;
 }
 
 @property --color-board {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f8f4f9;
+  initial-value: #d9d1e2;
 }
 
 @property --color-overdue {
   syntax: '<color>';
   inherits: true;
-  initial-value: #ffffff;
+  initial-value: #520509;
 }
 
 :root {
-  --palette-background-light: #f8f4f9;
-  --palette-surface-light: #ffffff;
+  --palette-background-light: #efeaf4;
+  --palette-surface-light: #cfc2e5;
+  --palette-board-light: #d9d1e2;
   --palette-border: #e2c2c6;
   --palette-text-strong: #2f242c;
   --palette-secondary: #502274;
   --palette-accent: #a42cd6;
   --palette-accent-text: #c179b9;
-  --palette-danger: #cc2f2f;
+  --palette-accent-ink-light: #5e1884;
+  --palette-accent-border: #a42cf6;
+  --palette-danger: #7c1010;
 
   --palette-background-dark: #191d34;
   --palette-surface-dark: #38216a;
@@ -123,7 +140,8 @@
   --palette-danger-dark: #d68396;
   --palette-auth-tabs-dark: #22224a;
   --palette-board-dark: #000000;
-  --palette-overdue-dark: #520509;
+  --palette-overdue: #520509;
+  --palette-overdue-ink: #d68396;
   --palette-status-pending: #c179b9;
   --palette-status-in-progress: #f5a623;
   --palette-status-completed: #3dd68c;
@@ -144,15 +162,17 @@
   --color-text: var(--palette-text-strong);
   --color-secondary-text: var(--palette-secondary);
   --color-accent: var(--palette-accent);
-  --color-accent-text: var(--palette-accent);
+  --color-accent-text: var(--palette-accent-ink-light);
   --color-danger: var(--palette-danger);
-  --color-focus-ring: var(--palette-accent);
+  --color-focus-ring: var(--palette-accent-ink-light);
   --color-status-pending: var(--palette-status-pending);
   --color-status-in-progress: var(--palette-status-in-progress);
   --color-status-completed: var(--palette-status-completed);
   --color-auth-tabs: var(--palette-background-light);
-  --color-board: var(--palette-background-light);
-  --color-overdue: var(--palette-surface-light);
+  --color-board: var(--palette-board-light);
+  --color-overdue: var(--palette-overdue);
+  --color-overdue-ink: var(--palette-overdue-ink);
+  --color-accent-border: var(--palette-accent-border);
   --color-status-pending-ink: var(--palette-status-pending-ink);
   --color-status-in-progress-ink: var(--palette-status-in-progress-ink);
   --color-status-completed-ink: var(--palette-status-completed-ink);
@@ -175,5 +195,5 @@ html.dark {
   --color-focus-ring: var(--palette-accent-text-dark);
   --color-auth-tabs: var(--palette-auth-tabs-dark);
   --color-board: var(--palette-board-dark);
-  --color-overdue: var(--palette-overdue-dark);
+  --color-accent-border: var(--palette-border-dark);
 }

@@ -28,7 +28,7 @@ export class Button {
     const variants: Record<ButtonVariant, string> = {
       primary: 'bg-accent text-white hover:opacity-90',
       secondary:
-        'border border-border bg-surface text-text hover:bg-background dark:bg-background dark:hover:bg-surface',
+        'border border-accent-border bg-surface text-text hover:bg-background dark:bg-background dark:hover:bg-surface',
       danger: 'border border-danger bg-surface text-danger hover:bg-background',
       ghost: 'bg-transparent text-text hover:bg-surface',
       logout:

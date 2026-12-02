@@ -21,6 +21,8 @@
   --color-auth-tabs: var(--color-auth-tabs);
   --color-board: var(--color-board);
   --color-overdue: var(--color-overdue);
+  --color-overdue-ink: var(--color-overdue-ink);
+  --color-accent-border: var(--color-accent-border);
   --color-logout: var(--color-logout);
   --color-logout-border: var(--color-logout-border);
   --color-logout-hover: var(--color-logout-hover);
@@ -47,7 +49,8 @@ html {
     --color-status-completed 200ms ease,
     --color-auth-tabs 200ms ease,
     --color-board 200ms ease,
-    --color-overdue 200ms ease;
+    --color-overdue 200ms ease,
+    --color-accent-border 200ms ease;
 }
 
 @media (prefers-reduced-motion: reduce) {

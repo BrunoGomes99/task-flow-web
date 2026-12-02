@@ -20,6 +20,14 @@ describe('LoginPage', () => {
     history.replaceState(null, '');
   });
 
+  it('uses the accent border on the card and the fields', async () => {
+    await renderPage(vi.fn());
+
+    expect(document.querySelector('app-auth-card section')).toHaveClass('border-accent-border');
+    expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveClass('border-accent-border');
+    expect(screen.getByLabelText('Senha')).toHaveClass('border-accent-border');
+  });
+
   it('shows validation messages after submit and does not call the store', async () => {
     const login = vi.fn();
     const user = userEvent.setup();
@@ -154,9 +162,9 @@ describe('LoginPage', () => {
   it('shows the expired-session notice from the navigation state', async () => {
     await openLogin({ authNotice: 'sessionExpired' });
 
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Sua sessão expirou. Faça login novamente.',
-    );
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('Sua sessão expirou. Faça login novamente.');
+    expect(notice).toHaveClass('bg-logout', 'border-logout-border', 'text-white');
     expect(screen.queryByText(/conta criada com sucesso/i)).not.toBeInTheDocument();
   });
 

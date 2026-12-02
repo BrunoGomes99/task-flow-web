@@ -1,4 +1,8 @@
-<section class="rounded-2xl border border-border bg-surface px-5 py-8 shadow-sm sm:px-8 dark:bg-background">
+<section
+  class="rounded-2xl border bg-surface px-5 py-8 shadow-sm sm:px-8 dark:bg-background"
+  [class.border-accent-border]="accentBorder()"
+  [class.border-border]="!accentBorder()"
+>
   <picture class="mx-auto block w-[126px]">
     <source type="image/webp" srcset="/images/logo.webp 1x, /images/logo@2x.webp 2x" />
     <img
