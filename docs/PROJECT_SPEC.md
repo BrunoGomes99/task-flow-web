@@ -28,6 +28,9 @@ The UI language is **Brazilian Portuguese** only (no i18n).
 | Locked task | A task in `completed`; it can no longer change | Concluída (Travada) |
 | Overdue task | A non-completed task whose due date is before today (local date) | Atrasada |
 | Summary | Count of all the user's tasks per status, ignoring filters | Resumo Geral |
+| Password recovery | Setting a new password from an e-mail link, without knowing the current one. Avoid calling this "trocar senha" | Esqueci minha senha |
+| Profile | The signed-in user's name, e-mail and optional photo | Perfil |
+| Profile photo | The image shown in the round avatar. No photo means the initials | Foto de perfil |
 
 ---
 
@@ -71,7 +74,10 @@ The UI language is **Brazilian Portuguese** only (no i18n).
 4. **Session:** the access token is stored in `localStorage` and survives closing the tab. There is no refresh token.
 5. **Expiry:** the app logs out proactively when `expiresIn` elapses, and on any `401` response. In both cases it returns to `/login` with the notice that the session expired.
 6. **Logout:** client-side only (the API has no logout endpoint). The logout button lives only in the sidebar.
-7. Authenticated routes redirect guests to `/login`; guest routes redirect logged users to the board.
+7. Authenticated routes redirect guests to `/login`; guest routes redirect logged users to the board. The reset-password route in item 9 is not a guest route.
+8. **Forgot password** (`/esqueci-senha`): a link "Esqueci minha senha" sits under the password field on the login page, above the submit button. The page reuses the auth card **without** the Entrar / Criar Conta nav, so it is not a third tab. It asks for the e-mail only. On `200`, whether or not that e-mail has an account, the form is replaced by "Se esse e-mail tiver uma conta, enviamos um link para redefinir a senha." A `429` keeps the form and shows "Espere um pouco antes de pedir outro link." The API sends the e-mail; the link targets this SPA.
+9. **Reset password** (`/redefinir-senha?token=`): opened from that e-mail, including when a session is already active. The same card, again without the tab nav, asks for the new password twice (8 to 255 characters, the same rules as register) and does not ask for the current password. Success ends the local session and opens `/login` with "Senha redefinida. Entre com a nova senha." An invalid or expired token keeps any existing session and shows "Este link é inválido ou expirou."
+10. Password recovery is not available as a tab, and it is not a way to change the password of the current session from inside the dashboard.
 
 ### 4.2 Board
 
@@ -125,7 +131,7 @@ Always asks for confirmation: "Você tem certeza que deseja excluir "{título}"?
 ### 4.8 Sidebar
 
 1. The TaskFlow wordmark (name-only logo) at the top, with the "WORKSPACE" badge below it.
-2. User card: avatar with initials, name, e-mail, and total "Suas Tarefas".
+2. User card: avatar (initials, or the profile photo when there is one), name, e-mail, total "Suas Tarefas", and an "Editar perfil" link to the profile screen (section 4.11).
 3. "Resumo Geral": count per status, from the API summary endpoint, **ignoring filters**.
 4. Logout button ("Sair da Conta").
 5. On small screens the sidebar collapses and opens from a menu button.
@@ -137,9 +143,17 @@ Always asks for confirmation: "Você tem certeza que deseja excluir "{título}"?
 
 ### 4.10 Feedback
 
-- **Success toasts:** welcome after login, task created, task updated, task deleted, task completed.
+- **Success toasts:** welcome after login, task created, task updated, task deleted, task completed, profile updated ("Perfil atualizado.").
+- **Login notices** (info alert on `/login`, not a toast): account registered, session expired, password redefined.
 - **Error toasts:** unexpected errors (network, `5xx`, failed optimistic updates, task not found).
-- **Inline errors:** field validation, wrong credentials, e-mail already in use.
+- **Inline errors:** field validation, wrong credentials, e-mail already in use, password-recovery failures (`429`, invalid or expired link, mismatched confirmation), profile validation.
+
+### 4.11 Profile
+
+1. **Edit profile** (`/perfil`) opens inside the authenticated shell, from "Editar perfil" on the user card. The sidebar stays visible. "Voltar ao quadro" goes to `/tasks` with the default filters.
+2. The e-mail is shown and cannot be edited. The name is required, at most 255 characters, and trimmed on save — the same rules as register.
+3. **Photo.** "Escolher foto" accepts a JPEG, PNG or WebP of at most 5 MB (5 × 1024 × 1024 bytes). The file opens a crop dialog with a circular guide and zoom. Confirming produces the image that will be saved; cancelling changes nothing. "Remover foto" returns the avatar to initials. The sidebar keeps the previous name and photo until the save succeeds.
+4. **Salvar** is disabled when nothing changed. It sends the name and, when needed, the new photo or the removal, in one request. Success shows the toast "Perfil atualizado." and stays on the page.
 
 ---
 
@@ -188,21 +202,32 @@ These API changes are specified and implemented **in the task-flow-api repositor
 6. The due reminder e-mail shows the due date in the `America/Sao_Paulo` time zone instead of UTC.
 7. The OpenAPI document represents enums as camelCase strings, matching the JSON the API returns.
 
+### 7.1 Phases 7 and 8
+
+These are **not** implemented yet. The list is the scope TaskFlow Web depends on. The API specification and the implementation stay in task-flow-api. Frontend steps mock this contract until `api-contract/openapi.json` includes it. The real E2E step of each phase waits for that.
+
+1. `POST /api/users/forgot-password` with `{ email }` answers `200` with an empty body when the address is valid, whether or not an account exists. `400` is validation. `429` means the client must wait. The API sends the e-mail. The link points at `{frontend origin}/redefinir-senha?token=` and is built by the API. The request does not carry a return URL.
+2. `POST /api/users/reset-password` with `{ token, password }` answers `204` on success. An unknown, used or expired token is `400` with `extensions.code = auth.reset_token_invalid`. Password validation is a `400` with field errors. How long the token lives, and whether other sessions die, is decided in the API repo.
+3. `GET /api/users/me` gains `avatarUrl: string | null`. `null` means no photo. A non-null URL must load in an `<img>` without the `Authorization` header, and must change when the photo changes.
+4. `PATCH /api/users/me` accepts `multipart/form-data` with `name` (required), an optional JPEG file part `avatar`, and an optional `removeAvatar=true`. The two optional parts are never sent together; a body that has both is `400`. Success is `200` with the updated profile, including `avatarUrl`. The file the client sends is already a 512×512 JPEG.
+
 ---
 
 ## 8. Phases
 
-Each phase from 1 to 6 has an implementation spec in [specs/](specs/README.md), split into steps that are implemented, explained, committed and reviewed one at a time.
+Each phase from 1 to 8 has an implementation spec in [specs/](specs/README.md), split into steps that are implemented, explained, committed and reviewed one at a time.
 
 | Phase | Scope |
 |-------|-------|
-| 0 — Backend prerequisites | Section 7, in task-flow-api (done) |
+| 0 — Backend prerequisites | Section 7, items 1–7, in task-flow-api (done). Section 7.1 is still open |
 | 1 — Setup | Angular workspace, tooling, theme tokens, CI, OpenAPI types, docs |
 | 2 — Authentication | Login, register, session, guards, interceptors |
 | 3 — Shell | Layout, sidebar, header, theme toggle, toasts |
 | 4 — Board | Columns, pagination, filters, sorting, summary |
 | 5 — Task dialog | Create, view, edit, delete |
 | 6 — Status changes | Drag-and-drop, quick icons, "Mover para...", optimistic updates |
+| 7 — Password recovery | "Esqueci minha senha" on the login screen, e-mail link, set a new password |
+| 8 — Profile | Edit name and photo inside the dashboard, with a circular crop |
 | Future — Deployment | Hosting on Cloudflare Pages and production CORS in the API |
 
 ---
@@ -210,6 +235,9 @@ Each phase from 1 to 6 has an implementation spec in [specs/](specs/README.md), 
 ## 9. Out of Scope
 
 - Refresh tokens and server-side logout.
+- Changing the password while logged in. Recovery does not ask for the current password.
+- Changing the e-mail.
+- Cropping a saved profile photo again without choosing a new file.
 - Saving a custom card order on the server (the API has no position field). A same-column drop lasts only until the next reload or filter change.
 - Real-time updates between tabs or devices.
 - SSR, i18n, offline support.
@@ -219,6 +247,7 @@ Each phase from 1 to 6 has an implementation spec in [specs/](specs/README.md), 
 
 ## 10. Document History
 
+- **2026-12-03:** Password recovery (section 4.1) and profile editing (section 4.11). The API scope for both is section 7.1; the API specs stay in task-flow-api.
 - **2026-12-01:** A same-column drop reorders locally and is not saved. The order filter and a reload restore the server order.
 - **2026-11-16:** Phase 0 marked as done; phase specs linked in section 8.
 - **2026-11-13:** Added the TaskFlow logo: full logo on the auth card, wordmark in the sidebar, symbol as favicon and mobile header icon.

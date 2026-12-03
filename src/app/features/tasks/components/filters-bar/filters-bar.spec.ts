@@ -39,10 +39,8 @@ describe('FiltersBar', () => {
       statuses: ['pending', 'completed'],
     });
 
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Ordenar por vencimento' }),
-      'desc',
-    );
+    await user.click(screen.getByRole('button', { name: /Ordenar por vencimento/ }));
+    await user.click(await screen.findByRole('option', { name: 'Vencimento: Decrescente' }));
     expect(filtersChange).toHaveBeenLastCalledWith({
       ...DEFAULT_BOARD_FILTERS,
       title: 'abc',

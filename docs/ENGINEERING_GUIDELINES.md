@@ -203,6 +203,8 @@ Each phase is implemented step by step from its spec in [specs/](specs/README.md
 - [Phase 4 — Board](specs/phase-4-board.md)
 - [Phase 5 — Task dialog](specs/phase-5-task-dialog.md)
 - [Phase 6 — Status changes](specs/phase-6-status-changes.md)
+- [Phase 7 — Password recovery](specs/phase-7-password-recovery.md)
+- [Phase 8 — Profile](specs/phase-8-profile.md)
 
 Add a checklist here at the end of each phase, as its definition of done requires.
 
@@ -210,6 +212,7 @@ Add a checklist here at the end of each phase, as its definition of done require
 
 ## Document History
 
+- **2026-12-03:** Links to the phase 7 and phase 8 specs. Their checklists are added when each phase is done.
 - **2026-12-02:** Phases 4 and 5 checklists added. Cross-cutting boxes ticked. No new ADR: the board and the dialog stay inside ADRs 0003, 0004, 0005 and 0008. The native date input stays replaceable.
 - **2026-12-01:** Phase 6 checklist added. Store shape and accessibility boxes ticked. No new ADR: per-task rollback refines ADR 0008 and is recorded in ARCHITECTURE.md.
 - **2026-11-24:** Phase 3 checklist added. Theming boxes ticked. Red-only, dialogs and the full E2E flows stay open.
