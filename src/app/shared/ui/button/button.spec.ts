@@ -28,4 +28,13 @@ describe('Button', () => {
 
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled();
   });
+
+  it('fills solid-danger with the logout color and white text', async () => {
+    await render('<app-button variant="solid-danger">Excluir</app-button>', {
+      imports: [Button],
+    });
+
+    const button = screen.getByRole('button', { name: 'Excluir' });
+    expect(button).toHaveClass('bg-logout', 'border-logout', 'text-white');
+  });
 });

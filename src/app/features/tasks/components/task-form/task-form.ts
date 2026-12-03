@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  Directive,
   effect,
   input,
   output,
@@ -40,6 +41,11 @@ const NO_ERRORS: readonly string[] = [];
 const NO_FIELD_ERRORS: Readonly<Record<string, readonly string[]>> = {};
 const EMPTY_DRAFT: TaskDraft = { title: '', description: '', dueDate: null };
 
+@Directive({
+  selector: '[appTaskFormActions]',
+})
+export class TaskFormActions {}
+
 type TaskField = 'title' | 'description' | 'dueDate';
 
 interface TaskFormModel {
@@ -75,6 +81,7 @@ export class TaskForm {
   readonly readOnly = input(false, { transform: booleanAttribute });
   readonly fieldErrors = input(NO_FIELD_ERRORS);
   readonly saving = input(false, { transform: booleanAttribute });
+  readonly showSaveButton = input(true, { transform: booleanAttribute });
   readonly save = output<TaskFormValue>();
   readonly unsavedChange = output<boolean>();
 
@@ -186,7 +193,7 @@ export class TaskForm {
     this.form.controls.dueDate.markAsTouched();
   }
 
-  protected submit(): void {
+  submit(): void {
     if (this.saving() || this.readOnly()) {
       return;
     }

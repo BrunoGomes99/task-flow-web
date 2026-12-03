@@ -2,7 +2,31 @@
  * The CDK writes width, height and max-* as inline styles on the overlay pane.
  * On a phone the pane has to cover the viewport, and a class loses to those
  * inline styles unless the override is !important.
+ *
+ * The pane height stops at max-height. The dialog container has to pass that
+ * limit down, otherwise the footer is painted past the pane and clipped.
  */
+.cdk-overlay-pane.app-dialog-panel > .cdk-dialog-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cdk-overlay-pane.app-dialog-panel > .cdk-dialog-container > :not(.cdk-visually-hidden) {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.cdk-overlay-pane.app-dialog-panel app-dialog {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 @media (width < 40rem) {
   .cdk-overlay-pane.app-dialog-panel {
     width: 100% !important;
