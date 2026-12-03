@@ -581,6 +581,24 @@ describe('TaskDialogPage', () => {
     expect(toastMessages()).toEqual(['Tarefa não encontrada.']);
   });
 
+  it('places move under the due date and save beside delete', async () => {
+    await openLoaded(task('antiga', { title: 'Antiga', description: 'Conta' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Tarefa' });
+    const removeDate = within(dialog).getByRole('button', { name: 'Remover data' });
+    const move = within(dialog).getByRole('button', { name: 'Mover para...' });
+    const remove = within(dialog).getByRole('button', { name: 'Excluir' });
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    const following = Node.DOCUMENT_POSITION_FOLLOWING;
+
+    expect(removeDate.compareDocumentPosition(move) & following).not.toBe(0);
+    expect(move.compareDocumentPosition(remove) & following).not.toBe(0);
+    expect(remove.compareDocumentPosition(save) & following).not.toBe(0);
+    expect(move.parentElement).toHaveClass('self-start');
+    expect(remove).toHaveClass('bg-logout', 'text-white');
+    expect(remove.parentElement?.parentElement).toHaveClass('justify-end');
+  });
+
   it('lists the allowed targets for a pending task and moves it to the top of the target column', async () => {
     const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
     const harness = await openLoaded(

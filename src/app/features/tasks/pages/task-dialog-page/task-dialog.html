@@ -1,4 +1,4 @@
-<app-dialog [title]="title">
+<app-dialog [title]="title" actionsAlign="row-end">
   @if (creating) {
     <app-task-form [saving]="saving()" [fieldErrors]="fieldErrors()" (save)="create($event)" />
   } @else if (loading()) {
@@ -23,49 +23,60 @@
       [task]="current"
       [readOnly]="readOnly()"
       [saving]="saving()"
+      [showSaveButton]="false"
       [fieldErrors]="fieldErrors()"
       (save)="save($event)"
       (unsavedChange)="onUnsavedChange($event)"
-    />
-  }
-  @if (!creating && !loading() && loaded() && !readOnly()) {
-    <div appDialogActions class="flex w-full flex-col gap-1 sm:w-auto">
-      <button
-        type="button"
-        appMenuTrigger
-        class="w-full sm:w-auto"
-        [appMenuTriggerFor]="moveMenu"
-        [disabled]="unsaved()"
-        [attr.aria-describedby]="unsaved() ? moveHintId : null"
-      >
-        Mover para...
-      </button>
-      @if (unsaved()) {
-        <p [id]="moveHintId" class="max-w-56 text-xs text-secondary-text">
-          Salve as alterações antes de mover a tarefa.
-        </p>
-      }
-      <ng-template #moveMenu>
-        <div appMenu>
-          @for (target of moveTargets(); track target) {
-            <button type="button" appMenuItem (menuItemTriggered)="moveTo(target)">
-              {{ statusLabels[target] }}
-            </button>
+    >
+      @if (!readOnly()) {
+        <div appTaskFormActions class="flex flex-col items-start gap-1 self-start">
+          <button
+            type="button"
+            appMenuTrigger
+            [appMenuTriggerFor]="moveMenu"
+            [disabled]="unsaved()"
+            [attr.aria-describedby]="unsaved() ? moveHintId : null"
+          >
+            Mover para...
+          </button>
+          @if (unsaved()) {
+            <p [id]="moveHintId" class="max-w-56 text-xs text-secondary-text">
+              Salve as alterações antes de mover a tarefa.
+            </p>
           }
+          <ng-template #moveMenu>
+            <div appMenu>
+              @for (target of moveTargets(); track target) {
+                <button type="button" appMenuItem (menuItemTriggered)="moveTo(target)">
+                  {{ statusLabels[target] }}
+                </button>
+              }
+            </div>
+          </ng-template>
         </div>
-      </ng-template>
-    </div>
+      }
+    </app-task-form>
   }
   @if (!creating && !loading() && loaded()) {
     <app-button
       appDialogActions
-      class="w-full self-center sm:w-auto"
-      variant="danger"
+      variant="solid-danger"
       [disabled]="saving()"
       (click)="confirmDelete()"
     >
       <svg lucideTrash2 class="size-4" aria-hidden="true" />
       Excluir
+    </app-button>
+  }
+  @if (!creating && !loading() && loaded()) {
+    <app-button
+      appDialogActions
+      type="button"
+      [loading]="saving()"
+      [disabled]="readOnly()"
+      (click)="submitForm()"
+    >
+      Salvar
     </app-button>
   }
 </app-dialog>

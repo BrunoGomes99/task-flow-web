@@ -6,7 +6,8 @@ import {
   input,
 } from '@angular/core';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'logout';
+export type ButtonVariant =
+  'primary' | 'secondary' | 'danger' | 'ghost' | 'logout' | 'solid-danger';
 
 @Component({
   selector: 'app-button',
@@ -33,6 +34,7 @@ export class Button {
       ghost: 'bg-transparent text-text hover:bg-surface',
       logout:
         'border-2 border-logout-border bg-logout text-white hover:border-logout-hover hover:bg-logout-hover',
+      'solid-danger': 'border border-logout bg-logout text-white hover:opacity-90',
     };
 
     return [
