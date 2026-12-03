@@ -72,6 +72,8 @@ Each phase spec contains:
 | 4 — Board | [phase-4-board.md](phase-4-board.md) | `feat/phase-4-board` |
 | 5 — Task dialog | [phase-5-task-dialog.md](phase-5-task-dialog.md) | `feat/phase-5-task-dialog` |
 | 6 — Status changes | [phase-6-status-changes.md](phase-6-status-changes.md) | `feat/phase-6-status-changes` |
+| 7 — Password recovery | [phase-7-password-recovery.md](phase-7-password-recovery.md) | `feat/phase-7-password-recovery` |
+| 8 — Profile | [phase-8-profile.md](phase-8-profile.md) | `feat/phase-8-profile` |
 
 ---
 
@@ -94,8 +96,22 @@ Confirmed in task-flow-api after Phase 0. The generated types in `src/app/core/a
 
 `TaskDto` is `{ id, title, description, status, dueDate, createdAt, updatedAt }`, with `status` in `pending` / `inProgress` / `completed`. Errors are `ProblemDetails` with `extensions.code`; validation errors are `ValidationProblemDetails` whose `errors` keys are PascalCase (`Title`, `DueDate`).
 
+### Planned contract (phases 7 and 8)
+
+Not in `api-contract/openapi.json` yet. The API specification is written in task-flow-api. Requirements are in [PROJECT_SPEC.md](../PROJECT_SPEC.md#71-phases-7-and-8). Until the snapshot is refreshed, the frontend calls these routes with local request types and mocks them in tests.
+
+| Method and path | Body / query | Success | Notable errors |
+|-----------------|--------------|---------|----------------|
+| `POST /api/users/forgot-password` | `{ email }` | `200` empty body, whether or not the account exists | `400` validation, `429` |
+| `POST /api/users/reset-password` | `{ token, password }` | `204` | `400 auth.reset_token_invalid`, `400` validation (`errors.Password`) |
+| `GET /api/users/me` | — | `200` gains `avatarUrl: string \| null` | `401`, `404 user.not_found` |
+| `PATCH /api/users/me` | `multipart/form-data`: `name`, optional file `avatar` (JPEG), optional `removeAvatar=true` | `200` updated profile, including `avatarUrl` | `400` validation (`errors.Name`); `400` when both `avatar` and `removeAvatar` are present |
+
+The reset link is `{frontend origin}/redefinir-senha?token=`, built by the API. `avatarUrl` loads in an `<img>` without `Authorization`, and changes when the photo changes. The cropped file is a 512×512 JPEG. `removeAvatar=true` and an `avatar` file are never sent together.
+
 ---
 
 ## Document History
 
+- **2026-12-03:** Phases 7 (password recovery) and 8 (profile), plus the planned API contract they depend on.
 - **2026-11-16:** Initial phase specs (Phases 1 to 6) and SDD workflow.
