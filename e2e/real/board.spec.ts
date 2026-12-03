@@ -66,7 +66,8 @@ test('keeps tasks without a due date last in both orders', async ({ page, reques
   await expect(pending.getByRole('listitem').last().getByText('Sem prazo')).toBeVisible();
 
   await openFilters(page);
-  await page.getByLabel('Ordenar por vencimento').selectOption('desc');
+  await page.getByRole('button', { name: 'Ordenar por vencimento' }).click();
+  await page.getByRole('option', { name: 'Vencimento: Decrescente' }).click();
 
   await expect(page).toHaveURL(/order=desc/);
   await expect(pending.getByRole('heading', { level: 3 })).toHaveText([

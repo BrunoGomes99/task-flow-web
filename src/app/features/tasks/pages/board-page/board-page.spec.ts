@@ -106,7 +106,7 @@ describe('BoardPage', () => {
       order: 'desc',
     });
     expect(titleInput()).toHaveValue('abc');
-    expect(orderSelect()).toHaveValue('desc');
+    expectOrder('desc');
     expect(screen.queryByRole('heading', { name: 'Concluída' })).not.toBeInTheDocument();
 
     await vi.waitFor(() => {
@@ -137,14 +137,14 @@ describe('BoardPage', () => {
     expect(screen.getByRole('heading', { name: 'Concluída' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Pendente' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Em Andamento' })).not.toBeInTheDocument();
-    expect(orderSelect()).toHaveValue('asc');
+    expectOrder('asc');
   });
 
   it('keeps status and order changes in history for back and forward', async () => {
     const user = userEvent.setup();
     const harness = await open('/tasks');
 
-    await user.selectOptions(orderSelect(), 'desc');
+    await chooseOrder(user, 'desc');
     await settle(harness);
     expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
 
@@ -157,11 +157,11 @@ describe('BoardPage', () => {
     await goBack(harness);
     expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
     expect(screen.getByRole('heading', { name: 'Concluída' })).toBeInTheDocument();
-    expect(orderSelect()).toHaveValue('desc');
+    expectOrder('desc');
 
     await goBack(harness);
     expect(queryOf(routerUrl())).toEqual({});
-    expect(orderSelect()).toHaveValue('asc');
+    expectOrder('asc');
 
     await goForward(harness);
     expect(queryOf(routerUrl())).toEqual({ order: 'desc' });
@@ -174,7 +174,7 @@ describe('BoardPage', () => {
     const user = userEvent.setup();
     const harness = await open('/tasks');
 
-    await user.selectOptions(orderSelect(), 'desc');
+    await chooseOrder(user, 'desc');
     await settle(harness);
 
     await user.type(titleInput(), 'a');
@@ -469,7 +469,21 @@ function titleInput(): HTMLElement {
 }
 
 function orderSelect(): HTMLElement {
-  return screen.getByRole('combobox', { name: 'Ordenar por vencimento' });
+  return screen.getByRole('button', { name: /Ordenar por vencimento/ });
+}
+
+async function chooseOrder(
+  user: ReturnType<typeof userEvent.setup>,
+  order: 'asc' | 'desc',
+): Promise<void> {
+  await user.click(orderSelect());
+  const label = order === 'desc' ? 'Vencimento: Decrescente' : 'Vencimento: Crescente';
+  await user.click(await screen.findByRole('option', { name: label }));
+}
+
+function expectOrder(order: 'asc' | 'desc'): void {
+  const label = order === 'desc' ? 'Vencimento: Decrescente' : 'Vencimento: Crescente';
+  expect(orderSelect()).toHaveAccessibleName(`Ordenar por vencimento, ${label}`);
 }
 
 async function openWithColumns(

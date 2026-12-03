@@ -14,6 +14,7 @@ import {
   MultiSelect,
   type MultiSelectOption,
 } from '../../../../shared/ui/multi-select/multi-select';
+import { Select, type SelectOption } from '../../../../shared/ui/select/select';
 import type { BoardFilters } from '../../models/board-filters';
 import { TASK_STATUSES, TASK_STATUS_LABELS } from '../../models/task';
 
@@ -21,7 +22,7 @@ let nextFiltersBarId = 0;
 
 @Component({
   selector: 'app-filters-bar',
-  imports: [LucideSlidersHorizontal, LucideX, MultiSelect],
+  imports: [LucideSlidersHorizontal, LucideX, MultiSelect, Select],
   templateUrl: './filters-bar.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
@@ -36,6 +37,10 @@ export class FiltersBar {
     value: status,
     label: TASK_STATUS_LABELS[status],
   }));
+  protected readonly orderOptions: readonly SelectOption[] = [
+    { value: 'asc', label: 'Vencimento: Crescente' },
+    { value: 'desc', label: 'Vencimento: Decrescente' },
+  ];
   protected readonly panelId = `board-filters-${nextFiltersBarId++}`;
   protected readonly filtersOpen = signal(false);
   protected readonly titleText = signal('');
@@ -89,7 +94,7 @@ export class FiltersBar {
   }
 
   protected onTitleInput(event: Event): void {
-    const value = readControlValue(event, HTMLInputElement);
+    const value = readControlValue(event);
     if (value === null) {
       return;
     }
@@ -99,7 +104,7 @@ export class FiltersBar {
   }
 
   protected onDescriptionInput(event: Event): void {
-    const value = readControlValue(event, HTMLInputElement);
+    const value = readControlValue(event);
     if (value === null) {
       return;
     }
@@ -127,12 +132,7 @@ export class FiltersBar {
     this.publish({ statuses });
   }
 
-  protected onOrderChange(event: Event): void {
-    const value = readControlValue(event, HTMLSelectElement);
-    if (value === null) {
-      return;
-    }
-
+  protected onOrderChange(value: string): void {
     this.publish({ order: value === 'desc' ? 'desc' : 'asc' });
   }
 
@@ -143,12 +143,9 @@ export class FiltersBar {
   }
 }
 
-function readControlValue(
-  event: Event,
-  control: typeof HTMLInputElement | typeof HTMLSelectElement,
-): string | null {
+function readControlValue(event: Event): string | null {
   const target = event.target;
-  return target instanceof control ? target.value : null;
+  return target instanceof HTMLInputElement ? target.value : null;
 }
 
 function copyFilters(filters: BoardFilters): BoardFilters {
