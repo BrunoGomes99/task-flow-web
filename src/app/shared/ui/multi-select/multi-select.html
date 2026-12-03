@@ -14,7 +14,7 @@
 
 <ng-template #panel>
   <div
-    class="min-w-56 rounded-xl border border-border bg-surface p-1 shadow-md"
+    class="min-w-56 rounded-xl border border-accent-border bg-surface p-1 shadow-md"
     cdkTrapFocus
     cdkTrapFocusAutoCapture
   >
@@ -38,8 +38,7 @@
           [attr.aria-describedby]="lockedValue() === option.value ? hintId : null"
         >
           <span
-            class="flex size-4 shrink-0 items-center justify-center rounded border border-border"
-            [class.border-accent]="isSelected(option.value)"
+            class="flex size-4 shrink-0 items-center justify-center rounded border border-accent-border"
             [class.bg-accent]="isSelected(option.value)"
             aria-hidden="true"
           >
