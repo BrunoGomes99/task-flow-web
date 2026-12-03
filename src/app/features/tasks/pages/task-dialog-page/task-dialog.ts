@@ -6,6 +6,7 @@ import {
   DestroyRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LucideLock, LucideTrash2 } from '@lucide/angular';
@@ -21,7 +22,11 @@ import { DialogActions, DialogFrame } from '@shared/ui/dialog/dialog';
 import { Menu, MenuItem, MenuTrigger } from '@shared/ui/menu/menu';
 import { endOfLocalDay, parseLocalDateString } from '@shared/utils/date';
 
-import { TaskForm, type TaskFormValue } from '../../components/task-form/task-form';
+import {
+  TaskForm,
+  TaskFormActions,
+  type TaskFormValue,
+} from '../../components/task-form/task-form';
 import { BoardStore } from '../../data-access/board-store';
 import { TaskDeletion } from '../../data-access/task-deletion';
 import { TasksApi } from '../../data-access/tasks-api';
@@ -55,6 +60,7 @@ let nextMoveHintId = 0;
     MenuItem,
     MenuTrigger,
     TaskForm,
+    TaskFormActions,
   ],
   templateUrl: './task-dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,6 +75,7 @@ export class TaskDialog {
   private readonly summary = inject(SummaryStore);
   private readonly toasts = inject(ToastStore);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly taskForm = viewChild(TaskForm);
 
   protected readonly loadingLabel = 'Carregando tarefa';
   protected readonly creating = this.data.taskId === null;
@@ -128,6 +135,10 @@ export class TaskDialog {
 
   protected onUnsavedChange(unsaved: boolean): void {
     this.unsaved.set(unsaved);
+  }
+
+  protected submitForm(): void {
+    this.taskForm()?.submit();
   }
 
   protected moveTo(target: TaskStatus): void {

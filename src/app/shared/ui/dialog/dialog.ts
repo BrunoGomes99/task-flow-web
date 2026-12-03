@@ -38,6 +38,7 @@ interface DialogTitleContainer {
 })
 export class DialogFrame {
   readonly title = input.required<string>();
+  readonly actionsAlign = input<'end' | 'row-end'>('end');
 
   private readonly dialogRef = inject(DialogRef);
   private readonly destroyRef = inject(DestroyRef);
@@ -45,6 +46,18 @@ export class DialogFrame {
 
   readonly titleId = `app-dialog-title-${nextDialogTitleId++}`;
   protected readonly hasActions = computed(() => this.actions().length > 0);
+  protected readonly footerClass = computed(() => {
+    if (!this.hasActions()) {
+      return 'hidden';
+    }
+
+    const layout =
+      this.actionsAlign() === 'row-end'
+        ? 'flex-row items-center justify-end'
+        : 'flex-col sm:flex-row sm:justify-end';
+
+    return `flex shrink-0 gap-3 border-t border-accent-border px-6 pt-4 pb-6 ${layout}`;
+  });
 
   constructor() {
     // The dialog role lives on the CDK container, outside this view. The container
