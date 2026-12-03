@@ -45,7 +45,7 @@ src/app/
     task-summary/           Summary API and store (count per status, unfiltered)
   shared/                   Reusable, app-agnostic
     ui/                     Button, form field, dialog, confirm dialog, toast,
-                            tooltip, multi-select, avatar, badge
+                            tooltip, multi-select, select, avatar, badge
     utils/                  Date utilities, validators
   features/
     auth/
@@ -63,7 +63,7 @@ e2e/
   mocked/                   Edge cases with mocked network
 ```
 
-`core/api` has the generated types, `ApiError`, the error interceptor and the error codes. `core/auth` has the session store, the auth API and mappers, the auth interceptor and the guards. `core/theme` has the theme store and toggle. `core/notifications` has the toast store, the outlet mounted in the app root, and `SKIP_ERROR_TOAST`. `core/layout` has the shell, header and sidebar. `core/task-summary` has the summary API and store. `features/auth` has the login and register pages. `shared/ui` has the button, form field, alert, toast, avatar, tooltip, badge, multi-select, infinite scroll, dialog, confirm dialog and menu. `shared/utils` has `applyServerErrors`, the date helpers and the due-date validator. `features/tasks` has the board, the task dialog and the status moves. `e2e/real` covers register, login, the shell, the board, the task dialog and status changes. `e2e/mocked` covers the expired session, the guards, summary failures, long columns, dialog errors, move failures and axe on the main screens in both themes.
+`core/api` has the generated types, `ApiError`, the error interceptor and the error codes. `core/auth` has the session store, the auth API and mappers, the auth interceptor and the guards. `core/theme` has the theme store and toggle. `core/notifications` has the toast store, the outlet mounted in the app root, and `SKIP_ERROR_TOAST`. `core/layout` has the shell, header and sidebar. `core/task-summary` has the summary API and store. `features/auth` has the login and register pages. `shared/ui` has the button, form field, alert, toast, avatar, tooltip, badge, multi-select, select, infinite scroll, dialog, confirm dialog and menu. `shared/utils` has `applyServerErrors`, the date helpers and the due-date validator. `features/tasks` has the board, the task dialog and the status moves. `e2e/real` covers register, login, the shell, the board, the task dialog and status changes. `e2e/mocked` covers the expired session, the guards, summary failures, long columns, dialog errors, move failures and axe on the main screens in both themes.
 
 ### Dependency rules
 
